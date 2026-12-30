@@ -1,1 +1,110 @@
-# partitura
+# Partitura
+
+Sheet music that follows your playing, and practice reports built from what you actually played.
+
+Connect a digital piano to a phone, tablet or e-reader. The app shows a few measures at a time, keeps its place through wrong notes, hesitations, restarts and one-hand practice, and records every session. Afterwards it reports tempo, trouble spots, wrong notes that keep coming back, and progress over time.
+
+It is a web app for Chrome on Android (and Chrome on a computer). Safari on iPhone and iPad cannot talk to MIDI keyboards, so it does not work there.
+
+## Using it
+
+1. Open the app in Chrome and connect the keyboard with a USB cable from its "USB to Host" port. Tap **Connect keyboard** and allow access. **Settings** has a connection check: press a key and its name appears.
+2. Open a piece from the **Library** and play. Start anywhere. The line you are on is marked at the left edge, and when you move to the next line the one you finished is replaced by the line after, so the music you are reading never moves.
+3. When you stop for a moment, wrong notes turn red and missed notes amber on the score.
+4. Tap a line, swipe, or use a page-turn pedal (arrow or page keys) to move by hand. The follower looks for you wherever you turn to.
+5. Everything you play is recorded, with or without a sheet open. A session closes after three minutes of silence, or from the **⋯** menu. **Sessions** lists them, recognises which piece each stretch was, and opens the report.
+
+Add your own scores from the Library as MusicXML (`.musicxml`, `.xml`, `.mxl`) or MEI files.
+
+The **Demo** button plays a simulated pianist through the open piece (cleanly, with mistakes and restarts, or one hand alone) so you can see the following without a keyboard.
+
+The **⋯** menu and Settings have: note size, smooth scrolling instead of line replacement, the position tint, the marks, and an e-ink mode (black and white, no animation).
+
+## What the reports measure
+
+| Report | What it shows |
+|---|---|
+| Tempo | Tempo per measure for each run through the music, against the marked tempo; whether you slow down where the music is denser |
+| Timing unevenness | Typical timing error per note once tempo changes are removed |
+| Trouble map | Wrong or missed notes per measure. Small samples are pulled toward the piece average, and a measure is only called a trouble spot when it is worse beyond doubt |
+| Same wrong note each time | A note played wrong the same way repeatedly: a misreading or a mistake in the score. You can mark the score as wrong |
+| Hands and touch | Which hands played, how together they land, loudness per hand, legato or detached |
+| Progress (per piece) | Error rate over sessions with its plausible range, tempo over time, trouble spots pooled over all sessions, and the tempo up to which each measure stays clean |
+| What to practise | A brief of the findings, with the notes of the trouble measures, to hand to Claude for suggestions. The reply is kept with the piece |
+
+## How it works
+
+Three kinds of data are kept apart:
+
+- **Facts**: the notes exactly as played (a standard MIDI file per session), and which sheet was on screen.
+- **Decisions you make**: which piece a stretch is when you set it by hand, corrections to a score, advice you kept.
+- **Everything derived**: which stretch is which piece, the note-by-note alignment, all statistics. These can always be rebuilt from the facts, and are when the analysis improves.
+
+The follower (`src/core/follower.ts`) keeps many hypotheses about where you are. Each played note is explained by each hypothesis as a correct note, a wrong note, an extra note or a late one, or by moving on, following a repeat, jumping (a restart), or giving up for a while. Every hypothesis carries its own tempo estimate and its own idea of which hands are playing. The cheapest explanation is the current position, and the cheapest explanation of the whole recording is the hindsight alignment the reports use.
+
+| Folder | Contents |
+|---|---|
+| `src/core` | Follower, analysis, statistics, piece identification, MIDI files, the simulated pianist. No browser code; runs in tests |
+| `src/app` | The interface, keyboard input, recording, local storage, cloud sync |
+| `scripts` | The measurement harness and checks |
+| `supabase` | Cloud tables and the advice function |
+| `public/scores` | The built-in pieces |
+
+Scores are read and drawn with [Verovio](https://www.verovio.org).
+
+## How well it follows
+
+Measured on simulated practice of the four built-in pieces (190,900 notes across clean, expressive, typical, rough, fast, slow and one-hand playing; `npm run harness`):
+
+| Measure | Result |
+|---|---|
+| Notes where the live position is in the right measure | 96.4% |
+| Notes attributed to the right score note in hindsight | 98.1% |
+| Wrong or extra notes flagged: precision / recall | 95.4% / 94.1% |
+| Notes needed to find the place after a restart (median / 90th percentile) | 0 / 6 |
+| Time per note | 0.1 ms |
+
+Clean and expressive playing is followed note for note. The weak case is very rough playing of a piece whose sections recur note for note: after a restart the follower can settle on the identical passage elsewhere. It prefers the nearest one, and turning to the right line by hand corrects it.
+
+These numbers come from a simulator, not from real pianists. Recordings of real practice are the next thing to test against.
+
+## Development
+
+```bash
+npm install
+npm run dev        # local server
+npm test           # unit tests
+npm run build      # production build into dist/
+npm run e2e        # browser test with a stand-in MIDI keyboard (needs Playwright and a build)
+npm run harness    # follower measurements
+```
+
+Pushing to `main` runs the tests, builds, and publishes with GitHub Pages. Pages has to be switched on once: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+## Cloud backup (optional)
+
+The app works fully on one device with no account. With your own [Supabase](https://supabase.com) project it also backs up recordings, shares them between your devices, and can ask Claude for advice with one tap.
+
+1. Create a Supabase project.
+2. In its SQL editor, run `supabase/schema.sql`.
+3. In the app, open **Settings → Cloud backup**, enter the project address and the publishable (anon) key, then create an account and sign in.
+4. For one-tap advice, deploy the function and give it an Anthropic API key:
+   ```bash
+   supabase functions deploy advice
+   supabase secrets set ANTHROPIC_API_KEY=...
+   ```
+   The function uses Claude Opus 5.6, which needs 30-day data retention on the API account.
+
+Every row belongs to the signed-in user; nobody else can read or change it. The sync logic is checked against a real Postgres with these tables and rules (`supabase/local-test.sh`, then `npx tsx scripts/sync-check.ts`). Sign-in against a live Supabase project and the advice function have not been run yet.
+
+## Not built yet
+
+- Reading PDF scores (recognition plus repair as a server job).
+- Following and page turns from one of your own takes when there is no machine-readable score.
+- Fingering hints and other annotations on the score.
+- Using a phone as the keyboard connection for a separate display.
+- Learning where you tend to restart.
+
+## Credits
+
+Built-in scores are public-domain works in MusicXML encodings from the OpenSheetMusicDisplay test collection; see `NOTICE.md`.

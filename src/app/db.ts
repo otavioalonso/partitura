@@ -51,6 +51,8 @@ export interface SessionRecord {
   /** Version of the analysis that produced the segments, 0 when not analysed. */
   analysed: number;
   updatedAt: number;
+  /** True once the recording is safely in the cloud. */
+  cloud?: boolean;
 }
 
 export interface ChunkRecord {
@@ -84,6 +86,8 @@ export interface SummaryRecord {
   startedAt: number;
   version: number;
   summary: Summary;
+  /** Analysis version of the copy in the cloud, if any. */
+  cloudVersion?: number;
 }
 
 export interface CorrectionRecord {
@@ -121,6 +125,11 @@ interface Schema extends DBSchema {
 }
 
 let dbPromise: Promise<IDBPDatabase<Schema>> | null = null;
+
+/** Forget the open connection (tests switch between pretend devices). */
+export function resetDbConnection(): void {
+  dbPromise = null;
+}
 
 export function db(): Promise<IDBPDatabase<Schema>> {
   dbPromise ??= openDB<Schema>('partitura', 1, {

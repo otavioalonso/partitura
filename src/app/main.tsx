@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { App } from './app';
+import { startCloud } from './cloud';
 import { injectDemo } from './demo';
 import { getScore, installBuiltins } from './library';
 import { input } from './midi';
@@ -28,6 +29,7 @@ void (async () => {
     await installBuiltins();
     await recoverSessions();
     await analyseOutdated();
+    startCloud();
   } catch (err) {
     console.error(err);
   }

@@ -5,6 +5,7 @@ import { pieceHistory } from '../../core/history';
 import { shrunkRate } from '../../core/mathx';
 import type { ScoreModel } from '../../core/types';
 import { HeatStrip, LineChart, TableView, Tile, type ChartPoint, type StripCell } from '../charts';
+import { askAdvice, cloud } from '../cloud';
 import { db, newId, type ScoreRecord, type SegmentRecord, type SummaryRecord } from '../db';
 import { dateTime, duration, percent, pitchName } from '../format';
 import { correctScoreNote, getScore } from '../library';
@@ -43,11 +44,32 @@ export function AdviceBox({ score, summary, scoreId, sessionId }: { score: Score
   const [copied, setCopied] = useState(false);
   const [reply, setReply] = useState('');
   const [saved, setSaved] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  const account = useStore(cloud);
 
-  const prepare = async () => {
+  const makeBrief = async () => {
     const all: SummaryRecord[] = await (await db()).getAllFromIndex('summaries', 'scoreId', scoreId);
     const history = all.length > 1 ? pieceHistory(score, all.map((r) => ({ at: r.startedAt, summary: r.summary }))) : null;
-    setBrief(buildAdviceBrief(score, summary, history));
+    return buildAdviceBrief(score, summary, history);
+  };
+  const prepare = async () => setBrief(await makeBrief());
+  // With a cloud account, the brief goes to the model on the server and the reply is kept.
+  const ask = async () => {
+    setAsking(true);
+    setAskError(null);
+    try {
+      const b = await makeBrief();
+      const text = await askAdvice(b);
+      await (await db()).put('advice', { id: newId(), scoreId, sessionId, at: Date.now(), text, evidence: b, provenance: { by: 'model', confidence: 0.5, at: Date.now() } });
+      setBrief(b);
+      setReply(text);
+      setSaved(true);
+    } catch (err) {
+      setAskError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAsking(false);
+    }
   };
   const copy = async () => {
     if (!brief) return;
@@ -70,10 +92,18 @@ export function AdviceBox({ score, summary, scoreId, sessionId }: { score: Score
       <p class="muted small">
         The findings above can be handed to Claude as a brief, with the notes of the trouble measures, for suggestions on what to practise. Paste the reply back here to keep it with this piece, so later sessions can show whether it helped.
       </p>
+      {askError ? <p class="notice bad">{askError}</p> : null}
       {brief === null ? (
-        <button class="btn secondary" onClick={() => void prepare()}>
-          Prepare the brief
-        </button>
+        <div class="actions">
+          {account.email ? (
+            <button class="btn" disabled={asking} onClick={() => void ask()}>
+              {asking ? 'Asking…' : 'Ask Claude'}
+            </button>
+          ) : null}
+          <button class="btn secondary" onClick={() => void prepare()}>
+            {account.email ? 'Show the brief' : 'Prepare the brief'}
+          </button>
+        </div>
       ) : (
         <div>
           <textarea class="brief" readOnly value={brief} />

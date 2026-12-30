@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { pitchName } from '../format';
+import { cloud, cloudConfig, configureCloud, signIn, signOut, syncNow } from '../cloud';
+import { dateTime, pitchName } from '../format';
 import { input } from '../midi';
 import { settings } from '../settings';
 import { useStore } from '../store';
@@ -97,6 +98,85 @@ export function SettingsScreen() {
         {busy ? 'Preparing…' : 'Export everything'}
       </button>
       <p class="muted small">The export is a zip with every recording as a standard MIDI file, the scores, and the analysis records.</p>
+
+      <CloudSection />
     </section>
+  );
+}
+
+function CloudSection() {
+  const c = useStore(cloud);
+  const saved = cloudConfig();
+  const [url, setUrl] = useState(saved?.url ?? '');
+  const [key, setKey] = useState(saved?.anonKey ?? '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const enter = async (create: boolean) => {
+    setBusy(true);
+    setNote(await signIn(email.trim(), password, create));
+    setBusy(false);
+  };
+  const total = (r: Record<string, number> | undefined) => (r ? Object.values(r).reduce((a, b) => a + b, 0) : 0);
+
+  return (
+    <div>
+      <h2>Cloud backup and other devices</h2>
+      <p class="muted small">
+        Optional. With your own Supabase project, recordings are backed up, shared between your devices, and practice advice can be requested with one tap. Setup steps are in the project’s README.
+      </p>
+      <div class="field">
+        <span>Project address</span>
+        <input class="text" type="url" placeholder="https://xxxx.supabase.co" value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} />
+      </div>
+      <div class="field">
+        <span>Publishable (anon) key</span>
+        <input class="text" type="text" value={key} onInput={(e) => setKey((e.target as HTMLInputElement).value)} />
+      </div>
+      <div class="actions">
+        <button class="btn secondary" onClick={() => void configureCloud(url, key)}>
+          Save
+        </button>
+      </div>
+      {c.configured && !c.email ? (
+        <div>
+          <div class="field">
+            <span>Email</span>
+            <input class="text" type="email" autocomplete="username" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
+          </div>
+          <div class="field">
+            <span>Password</span>
+            <input class="text" type="password" autocomplete="current-password" value={password} onInput={(e) => setPassword((e.target as HTMLInputElement).value)} />
+          </div>
+          <div class="actions">
+            <button class="btn" disabled={busy || !email || !password} onClick={() => void enter(false)}>
+              Sign in
+            </button>
+            <button class="btn secondary" disabled={busy || !email || password.length < 8} onClick={() => void enter(true)}>
+              Create account
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {note ? <p class="notice">{note}</p> : null}
+      {c.email ? (
+        <div>
+          <p>
+            Signed in as {c.email}. {c.syncing ? 'Syncing…' : c.lastSync ? `Last synced ${dateTime(c.lastSync)}: ${total(c.lastResult?.pushed)} sent, ${total(c.lastResult?.pulled)} received.` : 'Not synced yet.'}
+          </p>
+          <div class="actions">
+            <button class="btn secondary" disabled={c.syncing} onClick={() => void syncNow()}>
+              Sync now
+            </button>
+            <button class="link" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {c.error ? <p class="notice bad">Syncing failed: {c.error}</p> : null}
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import type { PerfNote, ScoreModel } from '../core/types';
 import { db, newId, type ScoreRecord } from './db';
 import { readScore, type ScoreData } from './engrave';
 import { Store } from './store';
+import { noteDeleted } from './sync';
 
 const BUILTIN: Array<{ id: string; file: string; title: string; composer: string }> = [
   { id: 'builtin-clementi-op36-1', file: 'clementi-sonatina-op36-no1-i.musicxml', title: 'Sonatina in C, Op. 36 No. 1 (first movement)', composer: 'Muzio Clementi' },
@@ -109,6 +110,7 @@ export async function renameScore(id: string, title: string, composer: string): 
 
 export async function deleteScore(id: string): Promise<void> {
   await (await db()).delete('scores', id);
+  await noteDeleted('scores', id);
   bump();
 }
 

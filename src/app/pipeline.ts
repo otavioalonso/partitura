@@ -6,7 +6,7 @@ import { ANALYSIS_VERSION, analyze } from '../core/analysis';
 import { identify, splitStretches } from '../core/identify';
 import { readMidi } from '../core/midifile';
 import type { PerfNote } from '../core/types';
-import { db, newId, type SegmentRecord, type SessionRecord } from './db';
+import { db, type SegmentRecord, type SessionRecord } from './db';
 import { listScores } from './library';
 import { Store } from './store';
 
@@ -76,7 +76,8 @@ export async function analyseSession(sessionId: string): Promise<void> {
       provenance = { by: 'analysis', confidence: found.confidence, at: Date.now() };
     }
     const segment: SegmentRecord = {
-      id: kept?.id ?? newId(),
+      // The same stretch gets the same id on every device and every re-analysis.
+      id: kept?.id ?? `${sessionId}-${Math.round(st.startT)}`,
       sessionId,
       startedAt: session.startedAt + st.startT,
       startMs: st.startT,

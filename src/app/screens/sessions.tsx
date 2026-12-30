@@ -7,6 +7,7 @@ import { analyseSession, assignSegment, dataVersion, touchData } from '../pipeli
 import { recorder } from '../recorder';
 import { go } from '../router';
 import { useStore } from '../store';
+import { noteDeleted } from '../sync';
 
 export function download(name: string, data: Uint8Array | string, type: string): void {
   const blob = new Blob([data as BlobPart], { type });
@@ -156,6 +157,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
       await d.delete('summaries', g.id);
     }
     await d.delete('sessions', session.id);
+    await noteDeleted('sessions', session.id);
     touchData();
     go('sessions');
   };

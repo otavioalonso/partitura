@@ -13,6 +13,7 @@
     "harness": "tsx scripts/harness.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "fflate": "^0.8.4",
     "idb": "^8.0.4",
     "preact": "^11.3.0",
@@ -20,7 +21,10 @@
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.2.9",
+    "jsonwebtoken": "^9.0.3",
     "tsx": "^4.23.18",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
