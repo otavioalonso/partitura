@@ -25,6 +25,8 @@ export interface ScoreRecord {
   data: string;
   /** Extracted model, cached so analysis does not need the engraver. */
   model: ScoreModel;
+  /** Version of the extraction that built the model. */
+  modelVersion?: number;
   addedAt: number;
   updatedAt: number;
 }

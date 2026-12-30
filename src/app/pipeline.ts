@@ -61,20 +61,29 @@ export async function analyseSession(sessionId: string): Promise<void> {
   }
   await tx.done;
 
+  // Work out what each stretch is, then join neighbours that are the same piece,
+  // so a pause to think does not split one piece into several reports.
+  interface Labelled { notes: PerfNote[]; startT: number; endT: number; scoreId: string | null; confidence: number; kept: SegmentRecord | undefined }
+  const labelled: Labelled[] = [];
   for (const st of stretches) {
     const mid = (st.startT + st.endT) / 2;
     const kept = manual.find((m) => mid >= m.startMs && mid <= m.endMs);
     const open = sheetAt(session, st.startT + 1) ?? sheetAt(session, mid);
-    let scoreId: string | null;
-    let provenance: SegmentRecord['provenance'];
-    if (kept) {
-      scoreId = kept.scoreId;
-      provenance = kept.provenance;
-    } else {
-      const found = identify(st.notes, candidates, open);
-      scoreId = found.id;
-      provenance = { by: 'analysis', confidence: found.confidence, at: Date.now() };
-    }
+    const found = kept ? null : identify(st.notes, candidates, open);
+    const scoreId = kept ? kept.scoreId : found!.id;
+    const prev = labelled[labelled.length - 1];
+    if (prev && prev.scoreId === scoreId && prev.kept === kept && st.startT - prev.endT < 5 * 60 * 1000) {
+      prev.notes = prev.notes.concat(st.notes);
+      prev.endT = st.endT;
+      prev.confidence = Math.max(prev.confidence, found?.confidence ?? 1);
+    } else labelled.push({ ...st, scoreId, confidence: found?.confidence ?? 1, kept });
+    await new Promise((r) => setTimeout(r, 0));
+  }
+
+  for (const st of labelled) {
+    const kept = st.kept;
+    const scoreId = st.scoreId;
+    const provenance: SegmentRecord['provenance'] = kept ? kept.provenance : { by: 'analysis', confidence: st.confidence, at: Date.now() };
     const segment: SegmentRecord = {
       // The same stretch gets the same id on every device and every re-analysis.
       id: kept?.id ?? `${sessionId}-${Math.round(st.startT)}`,

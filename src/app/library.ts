@@ -1,5 +1,6 @@
 // The score library: built-in pieces plus anything the player imports.
 
+import { MODEL_VERSION } from '../core/extract';
 import { identify, type Identification } from '../core/identify';
 import type { PerfNote, ScoreModel } from '../core/types';
 import { db, newId, type ScoreRecord } from './db';
@@ -44,6 +45,7 @@ export async function installBuiltins(onProgress?: (done: number, total: number)
         format: b.file.split('.').pop()!,
         data: mei,
         model,
+        modelVersion: MODEL_VERSION,
         addedAt: Date.now(),
         updatedAt: Date.now(),
       });
@@ -87,6 +89,7 @@ export async function importScore(file: File): Promise<ScoreRecord> {
     format: ext,
     data: mei,
     model,
+    modelVersion: MODEL_VERSION,
     addedAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -133,4 +136,34 @@ export async function correctScoreNote(scoreId: string, note: number, pitch: num
   await d.put('scores', rec);
   await d.put('corrections', { id: newId(), scoreId, note, kind: 'score-is-wrong', pitch, comment, at: Date.now() });
   bump();
+}
+
+/**
+ * Rebuilds score models made by an older version of the extraction, keeping
+ * the player's corrections. Returns how many were rebuilt.
+ */
+export async function upgradeModels(): Promise<number> {
+  const d = await db();
+  let rebuilt = 0;
+  for (const rec of await d.getAll('scores')) {
+    if (rec.modelVersion === MODEL_VERSION) continue;
+    try {
+      const { mei, model } = await readScore(rec.id, rec.data, rec.title);
+      model.title = rec.title;
+      model.composer = rec.composer;
+      for (const c of await d.getAllFromIndex('corrections', 'scoreId', rec.id)) {
+        if (c.kind === 'score-is-wrong' && model.notes[c.note]) model.notes[c.note].pitch = c.pitch;
+      }
+      await d.put('scores', { ...rec, data: mei, model, modelVersion: MODEL_VERSION, updatedAt: Date.now() });
+      rebuilt++;
+    } catch (err) {
+      console.error(`Could not rebuild "${rec.title}"`, err);
+    }
+  }
+  if (rebuilt) {
+    // Analysis made against the old models is out of date.
+    for (const s of await d.getAll('sessions')) if (s.analysed) await d.put('sessions', { ...s, analysed: 0 });
+    bump();
+  }
+  return rebuilt;
 }

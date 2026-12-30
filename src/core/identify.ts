@@ -68,7 +68,9 @@ export function identify(
       best = c.id;
     } else if (share > second) second = share;
   }
-  const accept = bestShare >= 0.45 && bestShare - second >= 0.1;
+  // A strong match stands on its own (two editions of one piece both fit);
+  // a weaker one must clearly beat the runner-up.
+  const accept = bestShare >= 0.6 || (bestShare >= 0.45 && bestShare - second >= 0.1);
   return {
     id: accept ? best : null,
     confidence: bestShare,

@@ -3,6 +3,9 @@
 
 import type { Measure, ScoreEvent, ScoreModel, ScoreNote, StructuralJump } from './types';
 
+/** Bump when the model built from a score changes, so stored models are rebuilt. */
+export const MODEL_VERSION = 2;
+
 /** The part of the engraving toolkit this module needs. */
 export interface ToolkitLike {
   renderToTimemap(options?: object): Array<{
@@ -41,6 +44,8 @@ interface MeiScan {
   tieTargets: Set<string>;
   ornamented: Set<string>;
   arpeggiated: Set<string>;
+  /** Elements rolled together by one arpeggio sign. */
+  arpeggioGroups: string[][];
   chordMembers: Map<string, string[]>;
   staves: number;
 }
@@ -81,6 +86,7 @@ export function scanMei(mei: string): MeiScan {
     tieTargets: new Set(),
     ornamented: new Set(),
     arpeggiated: new Set(),
+    arpeggioGroups: [],
     chordMembers: new Map(),
     staves: 1,
   };
@@ -97,7 +103,7 @@ export function scanMei(mei: string): MeiScan {
   let order = 0;
   const endingStack: Array<number | null> = [];
   let currentEnding: number | null = null;
-  const chordStack: Array<{ id: string; grace: boolean }> = [];
+  const chordStack: Array<{ id: string; grace: boolean; staff: number | null }> = [];
   let pendingTieNote: string | null = null;
   // Notes with tie="i|m" per pitch key waiting for their continuation.
   const openTies = new Map<string, boolean>();
@@ -151,7 +157,7 @@ export function scanMei(mei: string): MeiScan {
       }
       case 'chord': {
         const a = attrs(m[3]);
-        if (!selfClosing) chordStack.push({ id: a['xml:id'] ?? '', grace: !!a.grace });
+        if (!selfClosing) chordStack.push({ id: a['xml:id'] ?? '', grace: !!a.grace, staff: a.staff ? parseInt(a.staff, 10) : null });
         break;
       }
       case 'note': {
@@ -161,7 +167,7 @@ export function scanMei(mei: string): MeiScan {
         if (!id) break;
         const chord = chordStack[chordStack.length - 1];
         // A note may be written on the other staff of the system.
-        const noteStaff = a.staff ? parseInt(a.staff, 10) : staff;
+        const noteStaff = a.staff ? parseInt(a.staff, 10) : chord?.staff ?? staff;
         scan.notes.set(id, {
           id,
           staff: noteStaff,
@@ -196,6 +202,7 @@ export function scanMei(mei: string): MeiScan {
         const a = attrs(m[3]);
         const refs = [stripRef(a.startid), ...(a.plist ?? '').split(/\s+/).map(stripRef)].filter(Boolean);
         for (const r of refs) scan.arpeggiated.add(r);
+        if (refs.length) scan.arpeggioGroups.push(refs);
         break;
       }
       default:
@@ -327,6 +334,23 @@ export function buildScoreModel(tk: ToolkitLike, fallbackTitle = ''): ScoreModel
     beat += dur;
   }
 
+  // The timemap spreads a rolled chord over time. For following it is one
+  // event: every note of the roll starts where its first note does.
+  const onsetOf = new Map<string, { id: string; measure: number; rel: number }>();
+  for (const o of onsets) onsetOf.set(o.id, o);
+  const rolled = new Set<string>();
+  for (const group of scan.arpeggioGroups) {
+    const ids = group.flatMap((ref) => scan.chordMembers.get(ref) ?? [ref]);
+    const members = ids.map((id) => onsetOf.get(id)).filter((o): o is { id: string; measure: number; rel: number } => !!o);
+    if (!members.length) continue;
+    const first = members.reduce((a, b) => (measures[b.measure].startBeat + b.rel < measures[a.measure].startBeat + a.rel ? b : a));
+    for (const o of members) {
+      o.measure = first.measure;
+      o.rel = first.rel;
+      rolled.add(o.id);
+    }
+  }
+
   // Sort onsets by notated position, then group into events.
   onsets.sort((a, b) => {
     const da = measures[a.measure].startBeat + a.rel;
@@ -368,7 +392,7 @@ export function buildScoreModel(tk: ToolkitLike, fallbackTitle = ''): ScoreModel
     notes.push(note);
     ev.notes.push(note.index);
     if (!info.grace) ev.grace = false;
-    if (scan.arpeggiated.has(o.id)) ev.arpeggio = true;
+    if (rolled.has(o.id) || scan.arpeggiated.has(o.id)) ev.arpeggio = true;
   }
   // Arpeggio marks usually point at the chord element, not its notes.
   for (const [chordId, members] of scan.chordMembers) {

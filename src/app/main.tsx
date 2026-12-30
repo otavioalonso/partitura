@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { App } from './app';
 import { startCloud } from './cloud';
 import { injectDemo } from './demo';
-import { getScore, installBuiltins } from './library';
+import { getScore, installBuiltins, upgradeModels } from './library';
 import { input } from './midi';
 import { analyseOutdated } from './pipeline';
 import { recorder, recoverSessions } from './recorder';
@@ -27,6 +27,7 @@ render(<App />, document.getElementById('app')!);
 void (async () => {
   try {
     await installBuiltins();
+    await upgradeModels();
     await recoverSessions();
     await analyseOutdated();
     startCloud();
