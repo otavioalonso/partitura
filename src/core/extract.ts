@@ -217,6 +217,29 @@ export function scanMei(mei: string): MeiScan {
   return scan;
 }
 
+/**
+ * Tidies the score document before it is stored: drops instrument labels,
+ * which only take up room on a small screen, and repeated identical tempo
+ * marks. Element ids are kept, so notes can be referred to across reloads.
+ */
+export function normalizeMei(mei: string): string {
+  let out = mei
+    .replace(/<labelAbbr\b[^>]*>[\s\S]*?<\/labelAbbr>/g, '')
+    .replace(/<labelAbbr\b[^>]*\/>/g, '')
+    .replace(/<label\b[^>]*>[\s\S]*?<\/label>/g, '')
+    .replace(/<label\b[^>]*\/>/g, '');
+  out = out.replace(/<measure\b[\s\S]*?<\/measure>/g, (measure) => {
+    const seen = new Set<string>();
+    return measure.replace(/<tempo\b[\s\S]*?<\/tempo>/g, (t) => {
+      const key = t.replace(/\s+xml:id="[^"]*"/g, '').replace(/\s+/g, ' ');
+      if (seen.has(key)) return '';
+      seen.add(key);
+      return t;
+    });
+  });
+  return out;
+}
+
 const EPS = 1e-6;
 
 export function buildScoreModel(tk: ToolkitLike, fallbackTitle = ''): ScoreModel {
