@@ -1,0 +1,225 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { analyze } from '../src/core/analysis';
+import { Follower, NoteKind } from '../src/core/follower';
+import { identify, splitStretches } from '../src/core/identify';
+import { betaQuantile, shrunkRate } from '../src/core/mathx';
+import { eventsToRecording, notesToEvents, readMidi, writeMidi } from '../src/core/midifile';
+import { SIM_PROFILES, simulate } from '../src/core/simulate';
+import type { ScoreModel } from '../src/core/types';
+import { add, emptyCounts, evaluate, SCORES } from '../scripts/harness';
+import { loadScoreFile } from '../scripts/toolkit';
+
+let scores: ScoreModel[];
+let bach: ScoreModel;
+let clementi: ScoreModel;
+let joplin: ScoreModel;
+let schumann: ScoreModel;
+
+beforeAll(async () => {
+  scores = await Promise.all(SCORES.map(loadScoreFile));
+  [bach, clementi, joplin, schumann] = scores;
+}, 60000);
+
+describe('score model', () => {
+  it('reads the four built-in pieces', () => {
+    expect(bach.measures.length).toBe(35);
+    expect(clementi.measures.length).toBe(38);
+    expect(joplin.measures.length).toBe(92);
+    expect(schumann.measures.length).toBe(27);
+    for (const s of scores) {
+      expect(s.events.length).toBeGreaterThan(100);
+      expect(s.staves).toBe(2);
+      for (let i = 1; i < s.events.length; i++) expect(s.events[i].beat).toBeGreaterThan(s.events[i - 1].beat - 1e-9);
+      for (const m of s.measures) expect(m.durBeats).toBeGreaterThan(0);
+    }
+  });
+
+  it('finds repeats and endings', () => {
+    expect(clementi.jumps).toEqual([
+      { fromMeasure: 14, toMeasure: 0 },
+      { fromMeasure: 37, toMeasure: 15 },
+    ]);
+    expect(joplin.jumps.length).toBe(8);
+  });
+
+  it('opens the Clementi with C in both hands', () => {
+    const first = clementi.events[0].notes.map((i) => clementi.notes[i]);
+    expect(first.map((n) => n.pitch).sort()).toEqual([48, 72]);
+    expect(first.find((n) => n.pitch === 72)!.staff).toBe(1);
+    expect(first.find((n) => n.pitch === 48)!.staff).toBe(2);
+  });
+});
+
+describe('follower', () => {
+  it('follows a clean performance note for note', () => {
+    for (const s of scores) {
+      const c = evaluate(s, { seed: 7 });
+      expect(c.measureOk / c.notes).toBeGreaterThan(0.995);
+      expect(c.alignOk / c.aligned).toBeGreaterThan(0.995);
+    }
+  });
+
+  it('keeps its place through typical practice', () => {
+    const total = emptyCounts();
+    for (const s of scores) for (let seed = 1; seed <= 3; seed++) add(total, evaluate(s, { ...SIM_PROFILES.typical, seed }));
+    expect(total.measureOk / total.notes).toBeGreaterThan(0.93);
+    expect(total.alignOk / total.aligned).toBeGreaterThan(0.96);
+    expect(total.wrongTP / (total.wrongTP + total.wrongFP)).toBeGreaterThan(0.9);
+    expect(total.wrongTP / (total.wrongTP + total.wrongFN)).toBeGreaterThan(0.9);
+  });
+
+  it('follows one hand alone', () => {
+    const total = emptyCounts();
+    for (const s of scores) {
+      add(total, evaluate(s, { ...SIM_PROFILES.rightHand, seed: 2 }));
+      add(total, evaluate(s, { ...SIM_PROFILES.leftHand, seed: 2 }));
+    }
+    expect(total.measureOk / total.notes).toBeGreaterThan(0.9);
+  });
+
+  it('flags a single wrong note and carries on', () => {
+    const sim = simulate(clementi, { seed: 1, jitterMs: 0, chordSpreadMs: 0, handAsyncMs: 0, tempoDrift: 0 });
+    const target = 40;
+    sim.notes[target].pitch += 1;
+    const f = new Follower(clementi);
+    let last = f.current;
+    for (const n of sim.notes.slice(0, 80)) last = f.onNote(n.pitch, n.t);
+    const path = f.bestPath();
+    expect(path[target].kind).toBe(NoteKind.Wrong);
+    expect(path[target].note).toBe(sim.notes[target].truthNote);
+    expect(path.filter((n) => n.kind !== NoteKind.Match).length).toBe(1);
+    expect(last.event).toBe(sim.notes[79].truthEvent);
+    expect(last.lost).toBe(false);
+  });
+
+  it('finds the place when starting in the middle', () => {
+    const sim = simulate(bach, { seed: 4, startMeasure: 20 });
+    const f = new Follower(bach);
+    let st = f.current;
+    for (const n of sim.notes.slice(0, 12)) st = f.onNote(n.pitch, n.t);
+    expect(bach.events[st.event].measure).toBe(20);
+  });
+
+  it('honours a hint about where the player is looking', () => {
+    // Measures 1 and 19 of the Schumann are identical; the hint decides.
+    const sim = simulate(schumann, { seed: 4, startMeasure: 19 });
+    const f = new Follower(schumann);
+    const m = schumann.measures[19];
+    f.reset({ fromEvent: m.firstEvent, toEvent: schumann.measures[21].endEvent });
+    let st = f.current;
+    for (const n of sim.notes.slice(0, 10)) st = f.onNote(n.pitch, n.t);
+    expect(schumann.events[st.event].measure).toBeGreaterThanOrEqual(19);
+  });
+
+  it('reports being lost on unrelated playing', () => {
+    const f = new Follower(clementi);
+    let lost = 0;
+    const other = simulate(joplin, { seed: 2, startMeasure: 40 });
+    for (const n of other.notes.slice(0, 120)) if (f.onNote(n.pitch, n.t).lost || f.current.lock < 0.5) lost++;
+    expect(lost).toBeGreaterThan(80);
+  });
+
+  it('runs fast enough for a phone', () => {
+    const c = evaluate(joplin, { ...SIM_PROFILES.rough, seed: 1 });
+    expect(c.ms / c.notes).toBeLessThan(2);
+  });
+});
+
+describe('analysis', () => {
+  it('summarises a clean run', () => {
+    const sim = simulate(clementi, { seed: 3 });
+    const { summary } = analyze(clementi, sim.notes);
+    expect(summary.errors.wrong + summary.errors.missed + summary.errors.extra).toBe(0);
+    expect(summary.measuresCovered).toBe(38);
+    expect(summary.passes.length).toBe(1);
+    expect(summary.tempo.medianQpm).toBeGreaterThan(130);
+    expect(summary.tempo.medianQpm).toBeLessThan(170);
+    expect(summary.hands.played[0]).toBeGreaterThan(0.99);
+    expect(summary.hands.played[1]).toBeGreaterThan(0.99);
+  });
+
+  it('counts errors close to the truth', () => {
+    const sim = simulate(clementi, { ...SIM_PROFILES.typical, seed: 3, stutterRate: 0 });
+    const { summary } = analyze(clementi, sim.notes);
+    const truthWrong = sim.notes.filter((n) => n.truth === 'wrong').length;
+    expect(Math.abs(summary.errors.wrong - truthWrong)).toBeLessThanOrEqual(3);
+    expect(Math.abs(summary.errors.missed - sim.omitted.length)).toBeLessThanOrEqual(4);
+    expect(summary.passes.length).toBeGreaterThan(1);
+    expect(summary.tempo.hesitations).toBeGreaterThan(0);
+  });
+
+  it('does not count the silent hand as missed notes', () => {
+    const sim = simulate(clementi, { ...SIM_PROFILES.rightHand, seed: 3, wrongRate: 0, omitRate: 0 });
+    const { summary } = analyze(clementi, sim.notes);
+    expect(summary.errors.missed).toBeLessThanOrEqual(3);
+    expect(summary.hands.played[0]).toBeGreaterThan(0.95);
+    expect(summary.hands.played[1]).toBeLessThan(0.1);
+  });
+
+  it('spots a wrong note that is played the same way every time', () => {
+    const base = simulate(clementi, { seed: 5, restartRate: 0 });
+    const firstPass = base.notes.filter((n) => clementi.events[n.truthEvent].measure < 4);
+    const target = firstPass.find((n) => clementi.events[n.truthEvent].measure === 2)!.truthNote;
+    const notes = [];
+    let offset = 0;
+    for (let rep = 0; rep < 3; rep++) {
+      for (const n of firstPass) notes.push({ ...n, t: n.t + offset, pitch: n.truthNote === target ? n.pitch + 2 : n.pitch });
+      offset = notes[notes.length - 1].t + 3000;
+    }
+    const { summary } = analyze(clementi, notes);
+    expect(summary.consistent.length).toBe(1);
+    expect(summary.consistent[0].note).toBe(target);
+    expect(summary.consistent[0].times).toBe(3);
+  });
+});
+
+describe('identification', () => {
+  it('tells the pieces apart', () => {
+    const candidates = scores.map((score, i) => ({ id: String(i), score }));
+    scores.forEach((s, i) => {
+      const sim = simulate(s, { ...SIM_PROFILES.typical, seed: 9, startMeasure: 4 });
+      const result = identify(sim.notes, candidates);
+      expect(result.id).toBe(String(i));
+    });
+  });
+
+  it('says so when nothing fits', () => {
+    const candidates = [bach, clementi].map((score, i) => ({ id: String(i), score }));
+    const sim = simulate(joplin, { seed: 9 });
+    expect(identify(sim.notes, candidates).id).toBeNull();
+  });
+
+  it('splits a recording at long silences', () => {
+    const a = simulate(bach, { seed: 1, maxMeasures: 4 }).notes;
+    const b = simulate(clementi, { seed: 1, maxMeasures: 4 }).notes.map((n) => ({ ...n, t: n.t + a[a.length - 1].t + 30000 }));
+    const stretches = splitStretches([...a, ...b]);
+    expect(stretches.length).toBe(2);
+    expect(stretches[0].to).toBe(a.length);
+  });
+});
+
+describe('midi files', () => {
+  it('round-trips a recording to within a tenth of a millisecond', () => {
+    const sim = simulate(clementi, { seed: 2, maxMeasures: 8 });
+    for (const n of sim.notes) n.dur = 150;
+    const bytes = writeMidi(notesToEvents(sim.notes));
+    const back = readMidi(bytes);
+    expect(back.notes.length).toBe(sim.notes.length);
+    back.notes.forEach((n, i) => {
+      expect(Math.abs(n.t - sim.notes[i].t)).toBeLessThan(0.11);
+      expect(n.pitch).toBe(sim.notes[i].pitch);
+    });
+    expect(eventsToRecording(notesToEvents(sim.notes)).notes[3].dur).toBeCloseTo(150, 5);
+  });
+});
+
+describe('statistics', () => {
+  it('pulls small samples toward the average', () => {
+    const few = shrunkRate(1, 3, 0.05);
+    const many = shrunkRate(100, 300, 0.05);
+    expect(few.rate).toBeLessThan(0.15);
+    expect(many.rate).toBeGreaterThan(0.3);
+    expect(few.upper - few.lower).toBeGreaterThan(many.upper - many.lower);
+    expect(betaQuantile(0.5, 2, 2)).toBeCloseTo(0.5, 4);
+  });
+});
