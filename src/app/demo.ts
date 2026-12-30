@@ -57,3 +57,20 @@ export function playDemo(score: ScoreModel, profile: string, options: Partial<Si
     done,
   };
 }
+
+/**
+ * Feeds a whole simulated session at once, with the timestamps it would have
+ * had if played live. Used by the automated tests and for trying the reports.
+ */
+export function injectDemo(score: ScoreModel, profile: string, options: Partial<SimOptions> = {}): number {
+  const sim = simulate(score, { ...SIM_PROFILES[profile], ...options });
+  const base = performance.now();
+  const events: Array<{ t: number; type: number; a: number; b: number }> = [];
+  for (const n of sim.notes) {
+    events.push({ t: base + n.t, type: 0x90, a: n.pitch, b: n.vel });
+    events.push({ t: base + n.t + 170, type: 0x80, a: n.pitch, b: 0 });
+  }
+  events.sort((x, y) => x.t - y.t);
+  for (const e of events) input.inject(e);
+  return sim.notes.length;
+}

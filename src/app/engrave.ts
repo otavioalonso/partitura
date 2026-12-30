@@ -165,7 +165,25 @@ export async function engrave(key: string, mei: string, model: ScoreModel, width
         if (idx > last) last = idx;
       });
       if (last < 0) return;
-      raw.push({ el: system, box: system.getBBox(), first, last });
+      // Height follows the staves and what sits close to them. Marks the
+      // engraver pushed far away (a stray hairpin, a high ending bracket) are
+      // still drawn but do not make every line of the display taller.
+      const full = system.getBBox();
+      let top = Infinity;
+      let bottom = -Infinity;
+      system.querySelectorAll<SVGGElement>('g.staff').forEach((st) => {
+        const b = st.getBBox();
+        if (b.height === 0) return;
+        if (b.y < top) top = b.y;
+        if (b.y + b.height > bottom) bottom = b.y + b.height;
+      });
+      if (top === Infinity) {
+        top = full.y;
+        bottom = full.y + full.height;
+      }
+      const y0 = Math.max(full.y, top - 430);
+      const y1 = Math.min(full.y + full.height, bottom + 380);
+      raw.push({ el: system, box: new DOMRect(full.x, y0, full.width, y1 - y0), first, last });
     });
   }
 
@@ -176,7 +194,7 @@ export async function engrave(key: string, mei: string, model: ScoreModel, width
     if (r.box.x + r.box.width > x1) x1 = r.box.x + r.box.width;
   }
   const padX = 60;
-  const padY = 110;
+  const padY = 60;
   const lines: EngravedLine[] = [];
   const lineOfMeasure = new Int32Array(model.measures.length).fill(-1);
   let maxHeight = 0;

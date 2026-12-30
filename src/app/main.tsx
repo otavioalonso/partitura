@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { App } from './app';
-import { installBuiltins } from './library';
+import { injectDemo } from './demo';
+import { getScore, installBuiltins } from './library';
 import { input } from './midi';
 import { analyseOutdated } from './pipeline';
 import { recorder, recoverSessions } from './recorder';
@@ -10,7 +11,15 @@ recorder.start();
 void input.autoConnect();
 
 // Test and automation hook: feed notes as if from a keyboard.
-(window as unknown as Record<string, unknown>).__partitura = { input, recorder };
+(window as unknown as Record<string, unknown>).__partitura = {
+  input,
+  recorder,
+  /** Play a whole simulated session of a library piece at once. */
+  async injectDemo(scoreId: string, profile = 'typical', options = {}) {
+    const score = await getScore(scoreId);
+    return score ? injectDemo(score.model, profile, options) : 0;
+  },
+};
 
 render(<App />, document.getElementById('app')!);
 

@@ -208,7 +208,7 @@ function Status({ practice }: { practice: Practice }) {
   } else {
     const label = s.measure >= 0 ? practice.score.measures[s.measure].label : '–';
     const hand = s.hands[1] < 0.3 ? ' · right hand' : s.hands[0] < 0.3 ? ' · left hand' : '';
-    text = `m. ${label} · ♩ ${s.qpm ? Math.round(s.qpm) : '–'}${hand}`;
+    text = `m. ${label} · ♩=${s.qpm ? Math.round(s.qpm) : '–'}${hand}`;
   }
   return (
     <div class={`bar-status ${tone}`} data-testid="status">

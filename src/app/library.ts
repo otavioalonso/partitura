@@ -117,3 +117,18 @@ export async function identifyInLibrary(notes: PerfNote[], openId: string | null
   const scores = await listScores();
   return identify(notes, scores.map((s) => ({ id: s.id, score: s.model as ScoreModel })), openId);
 }
+
+/**
+ * The player says the score is wrong at a note: treat `pitch` as the right
+ * note from now on. The correction is recorded so it can be reviewed.
+ */
+export async function correctScoreNote(scoreId: string, note: number, pitch: number, comment = ''): Promise<void> {
+  const d = await db();
+  const rec = await d.get('scores', scoreId);
+  if (!rec || !rec.model.notes[note]) return;
+  rec.model.notes[note].pitch = pitch;
+  rec.updatedAt = Date.now();
+  await d.put('scores', rec);
+  await d.put('corrections', { id: newId(), scoreId, note, kind: 'score-is-wrong', pitch, comment, at: Date.now() });
+  bump();
+}

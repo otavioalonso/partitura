@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { buildAdviceBrief } from '../src/core/advice';
 import { analyze } from '../src/core/analysis';
+import { LineTracker, leapfrogSlots } from '../src/core/display';
 import { Follower, NoteKind } from '../src/core/follower';
+import { pieceHistory } from '../src/core/history';
 import { identify, splitStretches } from '../src/core/identify';
 import { betaQuantile, shrunkRate } from '../src/core/mathx';
 import { eventsToRecording, notesToEvents, readMidi, writeMidi } from '../src/core/midifile';
@@ -221,5 +224,82 @@ describe('statistics', () => {
     expect(many.rate).toBeGreaterThan(0.3);
     expect(few.upper - few.lower).toBeGreaterThan(many.upper - many.lower);
     expect(betaQuantile(0.5, 2, 2)).toBeCloseTo(0.5, 4);
+  });
+});
+
+
+describe('display', () => {
+  it('replaces only the finished line', () => {
+    expect(leapfrogSlots(0, 2, 10)).toEqual([0, 1]);
+    expect(leapfrogSlots(1, 2, 10)).toEqual([2, 1]);
+    expect(leapfrogSlots(2, 2, 10)).toEqual([2, 3]);
+    expect(leapfrogSlots(4, 3, 10)).toEqual([6, 4, 5]);
+    expect(leapfrogSlots(9, 2, 10)).toEqual([-1, 9]);
+  });
+
+  it('keeps the right line on screen through typical practice without flicker', () => {
+    // Four measures per line.
+    for (const s of scores) {
+      const lineOfMeasure = s.measures.map((m) => Math.floor(m.index / 4));
+      const measureOfEvent = s.events.map((e) => e.measure);
+      let right = 0;
+      let total = 0;
+      let changes = 0;
+      let trueChanges = 0;
+      for (let seed = 1; seed <= 3; seed++) {
+        const sim = simulate(s, { ...SIM_PROFILES.typical, seed });
+        const f = new Follower(s);
+        const tracker = new LineTracker(lineOfMeasure, measureOfEvent);
+        let prevTrue = 0;
+        for (const n of sim.notes) {
+          const before = tracker.line;
+          const line = tracker.update(f.onNote(n.pitch, n.t));
+          if (line !== before) changes++;
+          const trueLine = lineOfMeasure[s.events[n.truthEvent].measure];
+          if (trueLine !== prevTrue) trueChanges++;
+          prevTrue = trueLine;
+          total++;
+          if (line === trueLine) right++;
+        }
+      }
+      // The repetitive pieces are the hard ones: a restart can land on an identical passage.
+      expect(right / total).toBeGreaterThan(0.9);
+      // Not many more line changes than the pianist actually made.
+      expect(changes).toBeLessThan(trueChanges * 1.5 + 4);
+    }
+  });
+});
+
+describe('history', () => {
+  it('learns that errors rise with tempo and where the limit is', () => {
+    const records = [];
+    let at = Date.UTC(2026, 0, 1);
+    for (const tempoScale of [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]) {
+      for (let seed = 1; seed <= 2; seed++) {
+        const sim = simulate(clementi, { seed: seed + tempoScale * 100, tempoScale, wrongRate: 0.002 + 0.12 * Math.pow(tempoScale, 4) });
+        records.push({ at, summary: analyze(clementi, sim.notes).summary });
+        at += 86400000;
+      }
+    }
+    const h = pieceHistory(clementi, records);
+    expect(h.points.length).toBe(12);
+    expect(h.tempoEffect).not.toBeNull();
+    expect(h.tempoEffect!).toBeGreaterThan(0.5);
+    expect(h.cleanTempo.length).toBeGreaterThan(10);
+    const marked = clementi.tempoQpm;
+    const typical = h.cleanTempo[Math.floor(h.cleanTempo.length / 2)].cleanQpm;
+    expect(typical).toBeGreaterThan(marked * 0.5);
+    expect(typical).toBeLessThan(marked * 1.05);
+    // Early slow sessions are cleaner than late fast ones.
+    expect(h.points[0].rate).toBeLessThan(h.points[11].rate);
+  });
+
+  it('writes a brief that names the trouble measures and their notes', () => {
+    const sim = simulate(clementi, { ...SIM_PROFILES.typical, seed: 3 });
+    const { summary } = analyze(clementi, sim.notes);
+    const brief = buildAdviceBrief(clementi, summary, null);
+    expect(brief).toContain('TROUBLE SPOTS');
+    expect(brief).toMatch(/Measure \d+: \d+ of \d+ notes/);
+    expect(brief).toMatch(/RH \(beat:notes\)/);
   });
 });
