@@ -62,6 +62,9 @@ export function KeyboardChip() {
   if (s.demo) {
     label = 'Demo pianist playing';
     tone = 'ok';
+  } else if (s.mic) {
+    label = 'Listening by microphone';
+    tone = 'ok';
   } else if (s.status === 'connected') {
     label = s.devices[0] ?? 'Keyboard connected';
     tone = 'ok';
@@ -71,7 +74,7 @@ export function KeyboardChip() {
   else if (s.status === 'unsupported') label = 'Keyboard not supported here';
   else label = 'Connect keyboard';
   const onClick = () => {
-    if (s.status === 'idle' || s.status === 'no-device') void input.connect();
+    if (!s.mic && (s.status === 'idle' || s.status === 'no-device')) void input.connect();
     else go('settings');
   };
   return (

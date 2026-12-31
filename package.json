@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "e2e": "node tests/e2e.cjs",
     "harness": "tsx scripts/harness.ts",
-    "library": "tsx scripts/build-library.ts"
+    "library": "tsx scripts/build-library.ts",
+    "mic-harness": "tsx scripts/mic-harness.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { cloud, cloudConfig, configureCloud, signIn, signOut, syncNow } from '../cloud';
 import { dateTime, pitchName } from '../format';
+import { mic } from '../mic';
 import { input } from '../midi';
 import { settings } from '../settings';
 import { useStore } from '../store';
@@ -54,6 +55,8 @@ export function SettingsScreen() {
         <div class="piece-sub num">{s.notes} notes heard since the app opened</div>
       </div>
       <p class="muted small">Use a USB cable from the keyboard’s “USB to Host” port to this device. Bluetooth also works, but its timing is less exact, which blurs the evenness measurements.</p>
+
+      <MicSection />
 
       <h2>Display</h2>
       <div class="field">
@@ -177,6 +180,42 @@ function CloudSection() {
         </div>
       ) : null}
       {c.error ? <p class="notice bad">Syncing failed: {c.error}</p> : null}
+    </div>
+  );
+}
+
+function MicSection() {
+  const m = useStore(mic.state);
+  let status: string;
+  if (m.status === 'listening') status = 'Listening. Play a note: it should appear in the connection check above.';
+  else if (m.status === 'asking') status = 'Waiting for permission…';
+  else if (m.status === 'denied') status = 'Microphone access was refused. Allow it for this site in the browser’s site settings.';
+  else if (m.status === 'unsupported') status = 'This browser cannot listen through the microphone.';
+  else if (m.status === 'failed') status = `The microphone could not be started${m.error ? `: ${m.error}` : '.'}`;
+  else status = 'Off.';
+  return (
+    <div>
+      <h2>Microphone</h2>
+      <p class="muted small">
+        Without a MIDI connection, the app can follow by listening. Put the device on the piano’s music stand. Following and page turning work; wrong notes, loudness and fine timing cannot be heard reliably, so reports from microphone sessions are approximate and marked as such.
+      </p>
+      <p>{status}</p>
+      {m.status === 'listening' ? (
+        <div class="meter" role="img" aria-label="Input level">
+          <span style={{ width: `${Math.round(m.level * 100)}%` }} />
+        </div>
+      ) : null}
+      <div class="actions">
+        {m.status === 'listening' ? (
+          <button class="btn secondary" onClick={() => mic.stop()}>
+            Stop listening
+          </button>
+        ) : m.status !== 'unsupported' ? (
+          <button class="btn" disabled={m.status === 'asking'} onClick={() => void mic.start()}>
+            Listen through the microphone
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -27,6 +27,10 @@ export interface CatalogEntry {
 export const libraryVersion = new Store(0);
 export const catalog = new Store<CatalogEntry[]>([]);
 
+let catalogLoaded: () => void = () => {};
+/** Resolves once the list of built-in pieces is known. */
+const catalogReady = new Promise<void>((resolve) => (catalogLoaded = resolve));
+
 function bump(): void {
   libraryVersion.set(libraryVersion.get() + 1);
 }
@@ -60,6 +64,7 @@ export async function installBuiltins(): Promise<void> {
     entries = JSON.parse(localStorage.getItem('partitura.catalog') ?? '[]');
   }
   catalog.set(entries);
+  catalogLoaded();
   let changed = false;
   for (const e of entries) {
     try {
@@ -124,6 +129,7 @@ export async function openScore(id: string): Promise<ScoreRecord | undefined> {
   const existing = await getScore(id);
   if (existing) return existing;
   // A built-in piece that has not finished downloading yet.
+  await catalogReady;
   const entry = catalog.get().find((c) => c.id === id);
   if (entry) {
     await installEntry(entry);

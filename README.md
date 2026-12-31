@@ -4,7 +4,7 @@ Sheet music that follows your playing, and practice reports built from what you 
 
 Connect a digital piano to a phone, tablet or e-reader. The app shows a few measures at a time, keeps its place through wrong notes, hesitations, restarts and one-hand practice, and records every session. Afterwards it reports tempo, trouble spots, wrong notes that keep coming back, and progress over time.
 
-It is a web app for Chrome on Android (and Chrome on a computer). Safari on iPhone and iPad cannot talk to MIDI keyboards, so it does not work there.
+It is a web app for Chrome on Android (and Chrome on a computer). Safari on iPhone and iPad cannot talk to MIDI keyboards; there, and on an acoustic piano, it can follow by listening through the microphone instead.
 
 ## Using it
 
@@ -13,6 +13,12 @@ It is a web app for Chrome on Android (and Chrome on a computer). Safari on iPho
 3. When you stop for a moment, wrong notes turn red and missed notes amber on the score.
 4. Tap a line, swipe, or use a page-turn pedal (arrow or page keys) to move by hand. The follower looks for you wherever you turn to.
 5. Everything you play is recorded, with or without a sheet open. A session closes after three minutes of silence, or from the **⋯** menu. **Sessions** lists them, recognises which piece each stretch was, and opens the report.
+
+### Without MIDI: the microphone
+
+**Settings → Microphone**, or the **⋯** menu of an open sheet, switches on listening. Put the device on the music stand. The app hears which keys are struck and follows the score the same way.
+
+Listening is less exact than MIDI. Roughly one struck note in three goes unheard, mostly inside chords, and a note's overtones are often heard as extra notes an octave or more above it. The follower is set up to expect both, so following and page turning hold up, but single wrong or missed notes cannot be trusted. Microphone sessions are recorded and reported like any other, marked as approximate, without marks on the score.
 
 Add your own scores from the Library as MusicXML (`.musicxml`, `.xml`, `.mxl`) or MEI files.
 
@@ -57,7 +63,7 @@ The follower (`src/core/follower.ts`) keeps many hypotheses about where you are.
 
 | Folder | Contents |
 |---|---|
-| `src/core` | Follower, analysis, statistics, piece identification, MIDI files, the simulated pianist. No browser code; runs in tests |
+| `src/core` | Follower, analysis, statistics, piece identification, the note detector for audio, MIDI files, the simulated pianist. No browser code; runs in tests |
 | `src/app` | The interface, keyboard input, recording, local storage, cloud sync |
 | `scripts` | The measurement harness and checks |
 | `supabase` | Cloud tables and the advice function |
@@ -81,6 +87,16 @@ Clean and expressive playing is followed note for note. The weak case is very ro
 
 These numbers come from a simulator, not from real pianists. Recordings of real practice are the next thing to test against.
 
+Through the microphone, measured on the same kind of simulated practice rendered as audio with a sampled piano, half of it filtered and with noise added to resemble a phone microphone (`npm run mic-harness`, which needs FluidSynth and a piano soundfont):
+
+| Measure | Result |
+|---|---|
+| Heard notes placed in the right measure | 90% (78% to 97% depending on the piece) |
+| Struck notes that are heard | 43% to 71% |
+| Heard notes that were really struck | 33% to 58% |
+
+A real room, a real phone and an acoustic piano have not been tried yet.
+
 ## Development
 
 ```bash
@@ -90,6 +106,7 @@ npm test           # unit tests
 npm run build      # production build into dist/
 npm run e2e        # browser test with a stand-in MIDI keyboard (needs Playwright and a build)
 npm run harness    # follower measurements
+npm run mic-harness  # the same through rendered audio (needs FluidSynth)
 ```
 
 Pushing to `main` runs the tests, builds, and publishes with GitHub Pages. Pages has to be switched on once: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
@@ -119,6 +136,7 @@ Every row belongs to the signed-in user; nobody else can read or change it. The 
 - Fingering hints and other annotations on the score.
 - Using a phone as the keyboard connection for a separate display.
 - Learning where you tend to restart.
+- Keeping the audio of microphone sessions, so they can be analysed again when the listening improves.
 
 ## Credits
 

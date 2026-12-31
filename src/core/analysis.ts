@@ -568,7 +568,7 @@ export function summarize(score: ScoreModel, notes: PerfNote[], a: Alignment): S
 }
 
 /** Convenience: align and summarise in one go. */
-export function analyze(score: ScoreModel, notes: PerfNote[], hintMsPerBeat?: number): { alignment: Alignment; summary: Summary } {
-  const alignment = align(score, notes, {}, hintMsPerBeat);
+export function analyze(score: ScoreModel, notes: PerfNote[], hintMsPerBeat?: number, params: Partial<FollowerParams> = {}): { alignment: Alignment; summary: Summary } {
+  const alignment = align(score, notes, params, hintMsPerBeat);
   return { alignment, summary: summarize(score, notes, alignment) };
 }

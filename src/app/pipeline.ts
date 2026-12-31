@@ -6,7 +6,8 @@ import { ANALYSIS_VERSION, analyze } from '../core/analysis';
 import { identify, splitStretches } from '../core/identify';
 import { readMidi } from '../core/midifile';
 import type { PerfNote } from '../core/types';
-import { db, type SegmentRecord, type SessionRecord } from './db';
+import { MIC_PARAMS } from '../core/follower';
+import { db, MIC_DEVICE, type SegmentRecord, type SessionRecord } from './db';
 import { listScores } from './library';
 import { Store } from './store';
 
@@ -34,6 +35,8 @@ export async function analyseSession(sessionId: string): Promise<void> {
   const recording = readMidi(session.midi);
   const scores = await listScores();
   const candidates = scores.map((s) => ({ id: s.id, score: s.model }));
+  // Notes heard through the microphone are judged more leniently.
+  const params = session.device === MIC_DEVICE ? MIC_PARAMS : {};
 
   // Stretches end at long silences and when the player opens another sheet.
   const cuts = session.events.filter((e) => e.type === 'sheet-open' && e.t > 0).map((e) => e.t);
@@ -69,7 +72,7 @@ export async function analyseSession(sessionId: string): Promise<void> {
     const mid = (st.startT + st.endT) / 2;
     const kept = manual.find((m) => mid >= m.startMs && mid <= m.endMs);
     const open = sheetAt(session, st.startT + 1) ?? sheetAt(session, mid);
-    const found = kept ? null : identify(st.notes, candidates, open);
+    const found = kept ? null : identify(st.notes, candidates, open, params);
     const scoreId = kept ? kept.scoreId : found!.id;
     const prev = labelled[labelled.length - 1];
     if (prev && prev.scoreId === scoreId && prev.kept === kept && st.startT - prev.endT < 5 * 60 * 1000) {
@@ -103,7 +106,7 @@ export async function analyseSession(sessionId: string): Promise<void> {
     await d.put('segments', segment);
     const score = scoreId ? scores.find((s) => s.id === scoreId) : undefined;
     if (score) {
-      const { summary } = analyze(score.model, st.notes);
+      const { summary } = analyze(score.model, st.notes, undefined, params);
       await d.put('summaries', { segmentId: segment.id, scoreId: score.id, sessionId, startedAt: segment.startedAt, version: ANALYSIS_VERSION, summary });
     }
     // Let the interface breathe between stretches.

@@ -2,7 +2,9 @@
 // Builds nothing itself: run `npm run build` first. Starts the preview server,
 // stands in for a MIDI keyboard, and walks through the main flows.
 const { chromium } = require('playwright');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const PORT = 4188;
@@ -146,6 +148,45 @@ function check(ok, what) {
     await page.click('[aria-label=More]');
     await page.click('text=E-ink screen');
     check(await page.evaluate(() => document.documentElement.classList.contains('eink')), 'e-ink mode can be switched on');
+
+    // Following by ear: the browser's microphone is fed a rendered piano recording.
+    let wav = null;
+    try {
+      execFileSync('fluidsynth', ['--version'], { stdio: 'ignore' });
+      wav = path.join(os.tmpdir(), `partitura-mic-${process.pid}.wav`);
+      execFileSync(process.execPath, [path.join(root, 'node_modules/tsx/dist/cli.mjs'), 'scripts/make-test-audio.ts', 'library/sources/bach-prelude-c-bwv846.musicxml', wav, '5'], { cwd: root, stdio: 'ignore' });
+    } catch {
+      wav = null;
+      console.log('skip microphone test (needs FluidSynth and a piano soundfont)');
+    }
+    if (wav) {
+      const micBrowser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`] });
+      try {
+        const mctx = await micBrowser.newContext({ viewport: { width: 844, height: 390 }, permissions: ['microphone'] });
+        const mp = await mctx.newPage();
+        mp.on('pageerror', (e) => errors.push(e.message));
+        await mp.goto(URL + '#/play/builtin-bach-bwv846');
+        await mp.waitForSelector('.sheet-line', { timeout: 60000 });
+        await mp.click('[aria-label=More]');
+        await mp.click('text=Listen through the microphone');
+        await mp.waitForFunction(() => document.querySelector('.menu-card input[type=checkbox]')?.checked, null, { timeout: 10000 });
+        check(true, 'the microphone starts from the sheet menu');
+        await mp.mouse.click(10, 300);
+        // Five measures at the marked tempo take about sixteen seconds.
+        await mp.waitForFunction(() => Number(document.querySelector('.sheet').dataset.measure) >= 3, null, { timeout: 30000 });
+        const heardAt = await mp.evaluate(() => Number(document.querySelector('.sheet').dataset.measure) + 1);
+        check(true, `the sheet follows piano audio through the microphone (reached measure ${heardAt})`);
+        await mp.waitForTimeout(6000);
+        const micSession = await mp.evaluate(() => window.__partitura.recorder.end());
+        await mp.goto(URL + '#/session/' + micSession);
+        await mp.waitForSelector('.card', { timeout: 20000 });
+        check((await mp.textContent('.lede')).includes('Microphone'), 'the session is recorded as heard through the microphone');
+        check((await mp.textContent('.card-title')).includes('Prelude in C major'), 'and recognised as the Bach prelude');
+      } finally {
+        await micBrowser.close();
+        fs.rmSync(wav, { force: true });
+      }
+    }
 
     check(errors.length === 0, `no errors in the page${errors.length ? ': ' + errors.join(' | ') : ''}`);
   } catch (err) {

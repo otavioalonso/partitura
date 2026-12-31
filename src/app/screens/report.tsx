@@ -6,7 +6,7 @@ import { shrunkRate } from '../../core/mathx';
 import type { ScoreModel } from '../../core/types';
 import { HeatStrip, LineChart, TableView, Tile, type ChartPoint, type StripCell } from '../charts';
 import { askAdvice, cloud } from '../cloud';
-import { db, newId, type ScoreRecord, type SegmentRecord, type SummaryRecord } from '../db';
+import { db, MIC_DEVICE, newId, type ScoreRecord, type SegmentRecord, type SummaryRecord } from '../db';
 import { dateTime, duration, percent, pitchName } from '../format';
 import { correctScoreNote, getScore } from '../library';
 import { analyseSession, dataVersion } from '../pipeline';
@@ -126,7 +126,7 @@ export function AdviceBox({ score, summary, scoreId, sessionId }: { score: Score
 
 export function Report({ segmentId }: { segmentId: string }) {
   const version = useStore(dataVersion);
-  const [data, setData] = useState<{ segment: SegmentRecord; record: SummaryRecord; score: ScoreRecord } | null | undefined>(undefined);
+  const [data, setData] = useState<{ segment: SegmentRecord; record: SummaryRecord; score: ScoreRecord; byMic: boolean } | null | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
@@ -135,7 +135,8 @@ export function Report({ segmentId }: { segmentId: string }) {
       const segment = await d.get('segments', segmentId);
       const record = await d.get('summaries', segmentId);
       const score = record ? await getScore(record.scoreId) : undefined;
-      if (live) setData(segment && record && score ? { segment, record, score } : null);
+      const session = segment ? await d.get('sessions', segment.sessionId) : undefined;
+      if (live) setData(segment && record && score ? { segment, record, score, byMic: session?.device === MIC_DEVICE } : null);
     })();
     return () => {
       live = false;
@@ -184,6 +185,12 @@ export function Report({ segmentId }: { segmentId: string }) {
           Progress on this piece
         </a>
       </div>
+
+      {data.byMic ? (
+        <p class="notice">
+          Heard through the microphone. Tempo, coverage and where you stopped are dependable; counts of wrong and missed notes, loudness and fine timing are approximate.
+        </p>
+      ) : null}
 
       <div class="tiles">
         <Tile label="Typical tempo" value={`♩=${Math.round(s.tempo.medianQpm) || '–'}`} sub={model.tempoQpm ? `marked ♩=${Math.round(model.tempoQpm)}` : undefined} />

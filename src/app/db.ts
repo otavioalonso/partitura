@@ -155,6 +155,9 @@ export function db(): Promise<IDBPDatabase<Schema>> {
   return dbPromise;
 }
 
+/** Device name of sessions heard through the microphone; their notes are approximate. */
+export const MIC_DEVICE = 'Microphone';
+
 export function newId(): string {
   return crypto.randomUUID();
 }

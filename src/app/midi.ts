@@ -13,6 +13,8 @@ export interface InputState {
   notes: number;
   lastPitch: number | null;
   demo: boolean;
+  /** Notes are coming from the microphone, so they are approximate. */
+  mic: boolean;
   error: string | null;
 }
 
@@ -25,6 +27,7 @@ class Input {
     notes: 0,
     lastPitch: null,
     demo: false,
+    mic: false,
     error: null,
   });
   private listeners = new Set<Listener>();

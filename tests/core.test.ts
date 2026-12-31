@@ -2,15 +2,18 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildAdviceBrief } from '../src/core/advice';
 import { analyze } from '../src/core/analysis';
 import { LineTracker, leapfrogSlots } from '../src/core/display';
-import { Follower, NoteKind } from '../src/core/follower';
+import { Follower, MIC_PARAMS, NoteKind } from '../src/core/follower';
 import { HANON_COUNT, HANON_KEYS, hanonId, hanonMusicXml, hanonPitches, parseHanonId } from '../src/core/hanon';
 import { pieceHistory } from '../src/core/history';
 import { identify, splitStretches } from '../src/core/identify';
 import { betaQuantile, shrunkRate } from '../src/core/mathx';
+import { HARMONIC_INTERVALS, OnsetDetector } from '../src/core/onsets';
 import { eventsToRecording, notesToEvents, readMidi, writeMidi } from '../src/core/midifile';
 import { SIM_PROFILES, simulate } from '../src/core/simulate';
 import type { ScoreModel } from '../src/core/types';
+import { haveSynth } from '../scripts/audio';
 import { add, emptyCounts, evaluate, SCORES } from '../scripts/harness';
+import { micRun } from '../scripts/mic-harness';
 import { loadScoreData, loadScoreFile } from '../scripts/toolkit';
 
 let scores: ScoreModel[];
@@ -382,5 +385,61 @@ describe('library sources', () => {
       const sim = simulate(c.score, { ...SIM_PROFILES.typical, seed: 7, startMeasure: 6, maxMeasures: 30 });
       expect(identify(sim.notes, candidates).id).toBe(c.id);
     }
+  });
+});
+
+describe('microphone', () => {
+  /** A plucked-string-like tone: partials that start together and die away. */
+  function tones(notes: Array<{ t: number; pitch: number }>, sampleRate: number, seconds: number): Float32Array {
+    const out = new Float32Array(Math.round(seconds * sampleRate));
+    for (const n of notes) {
+      const f0 = 440 * Math.pow(2, (n.pitch - 69) / 12);
+      const start = Math.round((n.t / 1000) * sampleRate);
+      for (let h = 1; h <= 8 && h * f0 < 8000; h++) {
+        const w = (2 * Math.PI * h * f0) / sampleRate;
+        for (let i = start; i < out.length; i++) {
+          const tau = (i - start) / sampleRate;
+          out[i] += (0.12 / h) * Math.min(1, tau / 0.004) * Math.exp(-tau * (1.2 + 0.5 * h)) * Math.sin(w * (i - start));
+        }
+      }
+    }
+    return out;
+  }
+
+  function hear(samples: Float32Array, sampleRate: number) {
+    const d = new OnsetDetector(sampleRate);
+    const heard = [];
+    for (let i = 0; i < samples.length; i += 2048) heard.push(...d.process(samples.subarray(i, i + 2048)));
+    return heard;
+  }
+
+  it('hears a scale note by note, at the right times', () => {
+    const scale = [48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
+    const notes = scale.map((pitch, i) => ({ t: 300 + i * 220, pitch }));
+    for (const sampleRate of [44100, 48000]) {
+      const heard = hear(tones(notes, sampleRate, 5.6), sampleRate);
+      const hits = notes.filter((n) => heard.some((h) => h.pitch === n.pitch && Math.abs(h.t - n.t) < 60));
+      expect(hits.length).toBeGreaterThanOrEqual(scale.length - 2);
+      // Extra detections are echoes of a struck note's own partials (an octave,
+      // a twelfth, … above it), which the follower expects. Anything else is rare.
+      const unexplained = heard.filter((h) => !notes.some((n) => Math.abs(h.t - n.t) < 80 && (n.pitch === h.pitch || HARMONIC_INTERVALS.includes(h.pitch - n.pitch))));
+      expect(unexplained.length).toBeLessThanOrEqual(6);
+      expect(heard.length).toBeLessThanOrEqual(2.5 * scale.length);
+    }
+  });
+
+  it('hears the notes of a chord and stays quiet in silence', () => {
+    const chord = [48, 64, 67].map((pitch) => ({ t: 400, pitch }));
+    const heard = hear(tones(chord, 48000, 1.6), 48000);
+    expect(heard.filter((h) => h.pitch === 48).length).toBe(1);
+    expect(heard.filter((h) => h.pitch === 64).length).toBe(1);
+    expect(hear(new Float32Array(48000), 48000).length).toBe(0);
+  });
+
+  it('follows the Bach prelude from rendered piano audio', () => {
+    if (!haveSynth()) return; // needs FluidSynth and a piano soundfont
+    const r = micRun(bach, { seed: 3, maxMeasures: 16 }, { phoneMic: true, noiseDb: 35 }, MIC_PARAMS);
+    expect(r.hit / r.truth).toBeGreaterThan(0.6);
+    expect(r.followOk / r.followN).toBeGreaterThan(0.9);
   });
 });

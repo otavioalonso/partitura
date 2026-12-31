@@ -3,7 +3,7 @@
 
 import { analyze, type Summary } from '../core/analysis';
 import { LineTracker } from '../core/display';
-import { Follower, type FollowerState } from '../core/follower';
+import { Follower, MIC_PARAMS, type FollowerState } from '../core/follower';
 import type { RawEvent } from '../core/midifile';
 import type { PerfNote, ScoreModel } from '../core/types';
 import type { Engraving } from './engrave';
@@ -44,6 +44,9 @@ export class Practice {
   private unsubscribe: () => void;
   private measureOfEvent: Int32Array;
   private engraving: Engraving;
+  /** Whether the notes come from the microphone. */
+  private mic: boolean;
+  private unsubscribeSource: () => void;
 
   constructor(
     readonly score: ScoreModel,
@@ -52,17 +55,26 @@ export class Practice {
   ) {
     this.engraving = engraving;
     this.measureOfEvent = Int32Array.from(score.events.map((e) => e.measure));
-    this.follower = new Follower(score);
+    this.mic = input.state.get().mic;
+    this.follower = new Follower(score, this.mic ? MIC_PARAMS : {});
     this.tracker = new LineTracker(engraving.lineOfMeasure, this.measureOfEvent);
     this.state = new Store<PracticeState>({
       line: 0, measure: -1, event: -1, heard: 0, playing: false, lost: false, lock: 0, confidence: 0, qpm: 0,
       hands: [1, 1], progress: 0, marks: new Map(), summary: null,
     });
     this.unsubscribe = input.onEvent((e) => this.onEvent(e));
+    // Switching between keyboard and microphone changes how notes are trusted.
+    this.unsubscribeSource = input.state.subscribe((s) => {
+      if (s.mic === this.mic) return;
+      this.mic = s.mic;
+      this.follower = new Follower(this.score, this.mic ? MIC_PARAMS : {});
+      this.clear();
+    });
   }
 
   dispose(): void {
     this.unsubscribe();
+    this.unsubscribeSource();
     window.clearTimeout(this.pauseTimer);
   }
 
@@ -161,9 +173,10 @@ export class Practice {
       this.state.update({ playing: false });
       return;
     }
-    const { summary } = analyze(this.score, this.notes);
+    const { summary } = analyze(this.score, this.notes, undefined, this.mic ? MIC_PARAMS : {});
     const marks = new Map<string, 'wrong' | 'missed'>();
-    for (const m of summary.marks) {
+    // Through the microphone, single wrong or missed notes cannot be trusted enough to mark.
+    for (const m of this.mic ? [] : summary.marks) {
       const id = this.score.notes[m.note].id;
       if (m.outcome === 'wrong' || !marks.has(id)) marks.set(id, m.outcome);
     }

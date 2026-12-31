@@ -3,7 +3,7 @@
 // crash loses almost nothing. A session ends after a few minutes of silence.
 
 import { writeMidi, type RawEvent } from '../core/midifile';
-import { db, newId, requestPersistence, type SessionEvent, type SessionRecord } from './db';
+import { db, MIC_DEVICE, newId, requestPersistence, type SessionEvent, type SessionRecord } from './db';
 import { input } from './midi';
 import { analyseSession, touchData } from './pipeline';
 import { Store } from './store';
@@ -93,7 +93,7 @@ class Recorder {
       startedAt,
       durationMs: 0,
       noteCount: 0,
-      device: input.state.get().demo ? 'Demo pianist' : input.state.get().devices.join(', ') || 'Keyboard',
+      device: input.state.get().demo ? 'Demo pianist' : input.state.get().mic ? MIC_DEVICE : input.state.get().devices.join(', ') || 'Keyboard',
       midi: null,
       events: [],
       complete: false,

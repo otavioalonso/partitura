@@ -4,6 +4,8 @@ import type { ScoreRecord } from '../db';
 import { playDemo, type DemoHandle } from '../demo';
 import { engrave, type Engraving } from '../engrave';
 import { openScore } from '../library';
+import { mic } from '../mic';
+import { input } from '../midi';
 import { Practice, type PracticeState } from '../practice';
 import { recorder } from '../recorder';
 import { go } from '../router';
@@ -15,6 +17,7 @@ const TOOLBAR = 40;
 export function Play({ scoreId, startMeasure }: { scoreId: string; startMeasure: number }) {
   const cfg = useStore(settings);
   const rec = useStore(recorder.state);
+  const micState = useStore(mic.state);
   const [record, setRecord] = useState<ScoreRecord | null>(null);
   const [engraving, setEngraving] = useState<Engraving | null>(null);
   const [practice, setPractice] = useState<Practice | null>(null);
@@ -161,6 +164,12 @@ export function Play({ scoreId, startMeasure }: { scoreId: string; startMeasure:
             >
               Clear marks
             </button>
+            {micState.status !== 'unsupported' ? (
+              <label>
+                <input type="checkbox" checked={micState.status === 'listening'} onChange={(e) => ((e.target as HTMLInputElement).checked ? void mic.start() : mic.stop())} />
+                Listen through the microphone
+              </label>
+            ) : null}
             <label>
               <input type="checkbox" checked={cfg.mode === 'scroll'} disabled={cfg.eink} onChange={(e) => settings.update({ mode: (e.target as HTMLInputElement).checked ? 'scroll' : 'leapfrog' })} />
               Smooth scrolling instead of line replacement
@@ -202,12 +211,15 @@ export function Play({ scoreId, startMeasure }: { scoreId: string; startMeasure:
 
 function Status({ practice }: { practice: Practice }) {
   const s = useStore(practice.state);
+  const source = useStore(input.state);
   let text: string;
   let tone = '';
   if (s.heard === 0) text = 'Listening — start anywhere';
   else if (s.lost || (s.playing && s.lock < 0.3 && s.heard > 6)) {
     text = 'Lost the place — keep playing or tap a line';
     tone = 'warn';
+  } else if (!s.playing && s.summary && source.mic) {
+    text = `Paused at m. ${s.measure >= 0 ? practice.score.measures[s.measure].label : '–'}`;
   } else if (!s.playing && s.summary) {
     const e = s.summary.errors;
     text = e.wrong + e.missed === 0 ? 'No wrong or missed notes' : `${e.wrong} wrong · ${e.missed} missed`;

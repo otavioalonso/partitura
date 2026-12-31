@@ -1,7 +1,7 @@
 // Splits a recording into stretches of playing and works out which piece of the
 // library each stretch is, by running the follower against the likely candidates.
 
-import { Follower, NoteKind } from './follower';
+import { Follower, NoteKind, type FollowerParams } from './follower';
 import type { PerfNote, ScoreModel } from './types';
 
 export interface Stretch {
@@ -32,9 +32,9 @@ export interface Fit {
   cost: number;
 }
 
-export function fit(score: ScoreModel, notes: PerfNote[]): Fit {
+export function fit(score: ScoreModel, notes: PerfNote[], params: Partial<FollowerParams> = {}): Fit {
   if (!notes.length || !score.events.length) return { share: 0, cost: Infinity };
-  const f = new Follower(score);
+  const f = new Follower(score, params);
   for (const n of notes) f.onNote(n.pitch, n.t);
   let matched = 0;
   for (const node of f.bestPath()) if (node.kind === NoteKind.Match || node.kind === NoteKind.Late) matched++;
@@ -116,6 +116,7 @@ export function identify(
   notes: PerfNote[],
   candidates: Array<{ id: string; score: ScoreModel }>,
   openId: string | null = null,
+  params: Partial<FollowerParams> = {},
 ): Identification {
   // A sample from the start and the middle is enough to tell pieces apart.
   const parts = notes.length <= 320 ? [notes] : [notes.slice(0, 160), notes.slice(notes.length >> 1, (notes.length >> 1) + 160)];
@@ -135,7 +136,7 @@ export function identify(
   lastShortlist.length = 0;
   lastShortlist.push(...pool.map((c) => c.id));
   const results = pool.map((c) => {
-    const fits = parts.map((p) => fit(c.score, p));
+    const fits = parts.map((p) => fit(c.score, p, params));
     let share = fits.reduce((a, f) => a + f.share, 0) / fits.length;
     if (c.id === openId) share = Math.min(1, share + 0.12);
     return { id: c.id, share, cost: fits.reduce((a, f) => a + f.cost, 0) / fits.length };

@@ -100,19 +100,24 @@ export const DEFAULT_PARAMS: FollowerParams = {
   shadowOmit: 1,
 };
 
-/** Settings for notes heard through a microphone: more is missed, more is imagined. */
+/**
+ * Settings for notes heard through a microphone, where many struck notes go
+ * unheard and partials of struck notes are heard as notes. Tuned on rendered
+ * piano audio (scripts/mic-harness.ts).
+ */
 export const MIC_PARAMS: FollowerParams = {
   ...DEFAULT_PARAMS,
   extra: 2.4,
   restrike: 1.6,
-  ghostExtra: 0.4,
-  omit: 1.5,
-  shadowOmit: 0.25,
-  skipEvent: 1.0,
+  ghostExtra: 1.2,
+  omit: 0.5,
+  shadowOmit: 0.5,
+  skipEvent: 0.5,
+  subNear: 2.5,
   subOctave: 1.2,
   late: 0.6,
   chordWindowMs: 130,
-  timingSigma: 0.34,
+  timingSigma: 0.32,
   maxSkip: 12,
 };
 
@@ -681,7 +686,12 @@ export class Follower {
           if (p.ghostExtra < cExtra) {
             for (let q = 0; q < pitches.length; q++) {
               const d = pitch - pitches[q];
-              if (d === 12 || d === 19 || d === 24 || d === 28 || d === 31) cExtra = p.ghostExtra;
+              if (d === 12 || d === 19 || d === 24 || d === 28 || d === 31 || d === 34 || d === 36 || d === 38 || d === 40 || d === 43) cExtra = p.ghostExtra;
+            }
+            // A note of the previous chord heard again: its strings are still ringing.
+            if (pe >= 0 && cExtra > p.restrike) {
+              const pp = this.evPitches[pe];
+              for (let q = 0; q < pp.length; q++) if (pp[q] === pitch) cExtra = p.restrike;
             }
           }
           if (this.evOrnament[i]) {
