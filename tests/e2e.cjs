@@ -41,7 +41,7 @@ function check(ok, what) {
     page.on('console', (m) => m.type() === 'error' && !m.text().includes('[Warning]') && errors.push(m.text()));
 
     await page.goto(URL);
-    await page.waitForFunction(() => document.querySelectorAll('.row').length >= 7 && document.querySelectorAll('.folder').length === 2, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('.row').length >= 4 && document.querySelectorAll('.folder').length === 2, null, { timeout: 60000 });
     check(true, 'library lists the built-in pieces and two folders');
     // Wait until every prepared piece has been downloaded and stored.
     await page.waitForFunction(async () => {
@@ -49,9 +49,9 @@ function check(ok, what) {
       const db = await new Promise((r) => (req.onsuccess = () => r(req.result)));
       const count = await new Promise((r) => (db.transaction('scores').objectStore('scores').count().onsuccess = (e) => r(e.target.result)));
       db.close();
-      return count >= 30;
+      return count >= 27;
     }, null, { timeout: 60000 });
-    check(true, 'all 30 built-in pieces are installed');
+    check(true, 'all 27 built-in pieces are installed');
     await page.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Test Piano'), null, { timeout: 5000 });
     check(true, 'keyboard connects on its own once permission is given');
 
@@ -62,25 +62,26 @@ function check(ok, what) {
     check(true, 'connection check shows the key that was pressed');
     await page.evaluate(() => window.__press(60, 0));
 
-    await page.goto(URL + '#/play/builtin-clementi-op36-1');
+    await page.goto(URL + '#/play/builtin-bach-bwv846');
     await page.waitForSelector('.sheet-line', { timeout: 30000 });
     const slots = await page.evaluate(() => Number(document.querySelector('.sheet').dataset.slots));
     check(slots >= 2, `phone landscape shows ${slots} lines of music`);
 
-    // Play the opening by hand through the stand-in keyboard: C+C, E, C, G, G.
-    for (const [pitches, wait] of [[[72, 48], 380], [[76], 190], [[72], 190], [[67], 380], [[67], 380], [[72, 48], 380], [[76], 190], [[72], 190]]) {
-      await page.evaluate((ps) => ps.forEach((p) => window.__press(p)), pitches);
-      await page.waitForTimeout(wait);
-      await page.evaluate((ps) => ps.forEach((p) => window.__press(p, 0)), pitches);
+    // Play the opening by hand through the stand-in keyboard: the first measure and a little more.
+    const opening = [60, 64, 67, 72, 76, 67, 72, 76, 60, 64, 67, 72, 76, 67, 72, 76, 60, 62, 69, 74];
+    for (const pitch of opening) {
+      await page.evaluate((p) => window.__press(p), pitch);
+      await page.waitForTimeout(170);
+      await page.evaluate((p) => window.__press(p, 0), pitch);
     }
     const status = await page.textContent('[data-testid=status]');
     check(/^m\. 2 /.test(status), `follows real key presses (status: "${status}")`);
     check((await page.locator('rect.here').count()) === 1, 'the measure being played is tinted');
 
     // The rest as a simulated practice session with mistakes and restarts.
-    await page.evaluate(() => window.__partitura.injectDemo('builtin-clementi-op36-1', 'typical', { seed: 21, wrongRate: 0.05 }));
+    await page.evaluate(() => window.__partitura.injectDemo('builtin-bach-bwv846', 'typical', { seed: 21, wrongRate: 0.05 }));
     const line = await page.evaluate(() => Number(document.querySelector('.sheet').dataset.line));
-    check(line >= 5, `the display reached the last lines (line ${line})`);
+    check(line >= 3, `the display reached the last lines (line ${line})`);
     await page.waitForFunction(() => /wrong/.test(document.querySelector('[data-testid=status]').textContent), null, { timeout: 6000 });
     check(true, `playing stopped is summarised (status: "${await page.textContent('[data-testid=status]')}")`);
     // Page back through the piece: the wrong notes are drawn on the lines they belong to.
@@ -95,17 +96,17 @@ function check(ok, what) {
     await page.click('[aria-label=More]');
     await page.click('text=Finish session and see the report');
     await page.waitForSelector('.card', { timeout: 20000 });
-    check((await page.textContent('.card-title')).includes('Sonatina'), 'the session is recognised as the Clementi');
+    check((await page.textContent('.card-title')).includes('Prelude in C major'), 'the session is recognised as the Bach prelude');
     await page.click('text=Open report');
     await page.waitForSelector('.tiles');
-    check((await page.locator('.strip .cell').count()) === 38, 'the report has one cell per measure');
+    check((await page.locator('.strip .cell').count()) === 35, 'the report has one cell per measure');
     check((await page.locator('.viz svg polyline').count()) >= 1, 'the report draws the tempo curve');
 
     // A stretch with no sheet open is still recorded and recognised.
     await page.goto(URL + '#/sessions');
-    await page.evaluate(() => window.__partitura.injectDemo('builtin-bach-bwv846', 'clean', { seed: 4, maxMeasures: 8 }));
+    await page.evaluate(() => window.__partitura.injectDemo('builtin-chopin-op28-4', 'clean', { seed: 4, maxMeasures: 10 }));
     await page.evaluate(() => window.__partitura.recorder.end());
-    await page.waitForFunction(() => [...document.querySelectorAll('.row')].some((r) => r.textContent.includes('Prelude in C')), null, { timeout: 15000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('.row')].some((r) => r.textContent.includes('Prelude in E minor')), null, { timeout: 15000 });
     check(true, 'playing without a sheet open is recorded and the piece recognised');
 
     await page.reload();
@@ -137,7 +138,7 @@ function check(ok, what) {
 
     // Tablet and e-reader sizes fit more lines; e-ink mode switches animation off.
     await page.setViewportSize({ width: 702, height: 936 });
-    await page.goto(URL + '#/play/builtin-joplin-entertainer');
+    await page.goto(URL + '#/play/builtin-chopin-op18');
     await page.waitForSelector('.sheet-line', { timeout: 30000 });
     await page.waitForTimeout(600);
     const tall = await page.evaluate(() => Number(document.querySelector('.sheet').dataset.slots));

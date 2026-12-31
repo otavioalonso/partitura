@@ -10,10 +10,9 @@ MusicXML files from the test data of [OpenSheetMusicDisplay](https://github.com/
 
 | File | Work |
 |---|---|
-| `bach-prelude-c-bwv846.musicxml` | J. S. Bach, Prelude in C major, BWV 846 (based on the Breitkopf & Härtel edition of 1866) |
-| `clementi-sonatina-op36-no1-i.musicxml` | Muzio Clementi, Sonatina Op. 36 No. 1, first movement |
-| `joplin-the-entertainer.musicxml` | Scott Joplin, The Entertainer |
-| `schumann-wild-horseman-op68-no8.mxl` | Robert Schumann, The Wild Horseman, Op. 68 No. 8 |
+| `library/sources/bach-prelude-c-bwv846.musicxml` | J. S. Bach, Prelude in C major, BWV 846 (based on the Breitkopf & Härtel edition of 1866) |
+
+Three more files from the same collection are used only by the tests, in `tests/fixtures`: Clementi's Sonatina Op. 36 No. 1 (first movement), Joplin's The Entertainer, and Schumann's The Wild Horseman, Op. 68 No. 8.
 
 ### First Editions of Fryderyk Chopin's Music
 

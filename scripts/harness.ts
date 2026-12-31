@@ -115,9 +115,9 @@ export const HEADER = 'case                       notes  measure  ±1meas   lost
 
 export const SCORES = [
   'library/sources/bach-prelude-c-bwv846.musicxml',
-  'library/sources/clementi-sonatina-op36-no1-i.musicxml',
-  'library/sources/joplin-the-entertainer.musicxml',
-  'library/sources/schumann-wild-horseman-op68-no8.mxl',
+  'tests/fixtures/clementi-sonatina-op36-no1-i.musicxml',
+  'tests/fixtures/joplin-the-entertainer.musicxml',
+  'tests/fixtures/schumann-wild-horseman-op68-no8.mxl',
 ];
 
 export function runAll(scores: ScoreModel[], runs: number, params: Partial<FollowerParams> = {}, print = true): Counts {

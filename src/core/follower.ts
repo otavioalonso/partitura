@@ -57,6 +57,17 @@ export interface FollowerParams {
   presenceFloor: number;
   /** Base window in ms within which chord notes count as together. */
   chordWindowMs: number;
+  /**
+   * Extra note that sits a harmonic interval (octave, twelfth, …) above a note
+   * of the current chord. Heard through a microphone, a struck note's own
+   * partials can pass for such a note.
+   */
+  ghostExtra: number;
+  /**
+   * Share of the usual cost for missing a note that sits a harmonic interval
+   * above another note of its chord, where a microphone often cannot hear it.
+   */
+  shadowOmit: number;
 }
 
 export const DEFAULT_PARAMS: FollowerParams = {
@@ -85,6 +96,24 @@ export const DEFAULT_PARAMS: FollowerParams = {
   presenceRate: 0.3,
   presenceFloor: 0.02,
   chordWindowMs: 90,
+  ghostExtra: 4.5,
+  shadowOmit: 1,
+};
+
+/** Settings for notes heard through a microphone: more is missed, more is imagined. */
+export const MIC_PARAMS: FollowerParams = {
+  ...DEFAULT_PARAMS,
+  extra: 2.4,
+  restrike: 1.6,
+  ghostExtra: 0.4,
+  omit: 1.5,
+  shadowOmit: 0.25,
+  skipEvent: 1.0,
+  subOctave: 1.2,
+  late: 0.6,
+  chordWindowMs: 130,
+  timingSigma: 0.34,
+  maxSkip: 12,
 };
 
 export const enum NoteKind {
@@ -167,6 +196,8 @@ export class Follower {
   private readonly evStaff: number[][];
   private readonly evGrace: boolean[][];
   private readonly evOrnament: boolean[];
+  /** Per event and note: it sits a harmonic interval above another note of the event. */
+  private readonly evShadow: boolean[][];
   private readonly evArpeggio: boolean[];
   private readonly evHasStaff: Array<[boolean, boolean]>;
   /** Beats until the next event, for chord windows and extrapolation. */
@@ -240,6 +271,7 @@ export class Follower {
     this.evStaff = new Array(M);
     this.evGrace = new Array(M);
     this.evOrnament = new Array(M);
+    this.evShadow = new Array(M);
     this.evArpeggio = new Array(M);
     this.evHasStaff = new Array(M);
     this.pitchEvents = new Map();
@@ -255,6 +287,7 @@ export class Follower {
       this.evStaff[j] = idx.map((i) => (score.notes[i].staff <= 1 ? 0 : 1));
       this.evGrace[j] = idx.map((i) => score.notes[i].grace);
       this.evOrnament[j] = idx.some((i) => score.notes[i].ornament);
+      this.evShadow[j] = this.evPitches[j].map((a) => this.evPitches[j].some((b) => [12, 19, 24, 28, 31].includes(a - b)));
       this.evArpeggio[j] = ev.arpeggio;
       this.evHasStaff[j] = [this.evStaff[j].includes(0), this.evStaff[j].includes(1)];
       for (const p of new Set(this.evPitches[j])) {
@@ -396,7 +429,7 @@ export class Follower {
     let c = 0;
     for (let k = 0; k < staff.length; k++) {
       if (mask & (1 << k)) continue;
-      c += (grace[k] ? p.omitGrace : p.omit) * (staff[k] === 0 ? p0 : p1);
+      c += (grace[k] ? p.omitGrace : p.omit) * (staff[k] === 0 ? p0 : p1) * (this.evShadow[j][k] ? p.shadowOmit : 1);
     }
     return c;
   }
@@ -645,6 +678,12 @@ export class Follower {
           }
           // An extra note.
           let cExtra = played ? p.restrike : p.extra;
+          if (p.ghostExtra < cExtra) {
+            for (let q = 0; q < pitches.length; q++) {
+              const d = pitch - pitches[q];
+              if (d === 12 || d === 19 || d === 24 || d === 28 || d === 31) cExtra = p.ghostExtra;
+            }
+          }
           if (this.evOrnament[i]) {
             for (let q = 0; q < pitches.length; q++) {
               if (Math.abs(pitches[q] - pitch) <= 2) cExtra = p.extraOrnament;

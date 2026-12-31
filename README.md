@@ -25,10 +25,7 @@ Add your own scores from the Library as MusicXML (`.musicxml`, `.xml`, `.mxl`) o
 | Chopin, Grande valse brillante, Op. 18 | First edition (Breitkopf & Härtel) |
 | Chopin, Nocturne in E-flat major, Op. 9 No. 2 | First edition (Kistner) |
 | Chopin, Prelude in E minor, Op. 28 No. 4 | First edition (Breitkopf & Härtel) |
-| Clementi, Sonatina in C, Op. 36 No. 1 | First movement |
 | Hanon, The Virtuoso Pianist, Part I | A folder with exercises 1 to 20, with the original fingering. Pick any of the twelve major keys at the top of the folder |
-| Joplin, The Entertainer | |
-| Schumann, The Wild Horseman, Op. 68 No. 8 | |
 
 The Hanon exercises are generated from their scale-step patterns, so another key is an exact transposition. Each key is its own entry for recordings and progress.
 
@@ -70,7 +67,7 @@ Scores are read and drawn with [Verovio](https://www.verovio.org).
 
 ## How well it follows
 
-Measured on simulated practice of the four built-in pieces (190,900 notes across clean, expressive, typical, rough, fast, slow and one-hand playing; `npm run harness`):
+Measured on simulated practice of four test pieces (Bach, Clementi, Joplin, Schumann) (190,900 notes across clean, expressive, typical, rough, fast, slow and one-hand playing; `npm run harness`):
 
 | Measure | Result |
 |---|---|

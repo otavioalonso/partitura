@@ -68,6 +68,16 @@ export async function installBuiltins(): Promise<void> {
       console.error(`Could not install "${e.title}"`, err);
     }
   }
+  // Built-in pieces that have left the catalogue go, unless there are recordings of them.
+  if (entries.length) {
+    const known = new Set(entries.map((e) => e.id));
+    for (const rec of await d.getAll('scores')) {
+      if (rec.origin !== 'builtin' || known.has(rec.id) || parseHanonId(rec.id)) continue;
+      if ((await d.countFromIndex('segments', 'scoreId', rec.id)) > 0) continue;
+      await d.delete('scores', rec.id);
+      bump();
+    }
+  }
   if (changed) await markSessionsStale();
 }
 

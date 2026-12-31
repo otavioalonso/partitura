@@ -204,6 +204,11 @@ textarea.brief { width: 100%; min-height: 150px; font: 0.8rem/1.4 ui-monospace, 
 
 input.text { flex: 1; min-width: 0; max-width: 62%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 
+@media (max-width: 520px) {
+  .bar-title { display: none; }
+  .bar-status { text-align: left; }
+}
+
 /* Folders in the library */
 .folder { border-bottom: 1px solid var(--line); }
 .folder summary { list-style: none; cursor: pointer; padding: 12px 4px 12px 26px; display: flex; flex-direction: column; gap: 2px; position: relative; }

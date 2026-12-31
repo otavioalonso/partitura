@@ -168,19 +168,35 @@ export async function engrave(key: string, mei: string, model: ScoreModel, width
       // Height follows the staves and what sits close to them. Marks the
       // engraver pushed far away (a stray hairpin, a high ending bracket) are
       // still drawn but do not make every line of the display taller.
-      const full = system.getBBox();
+      let full = system.getBBox();
       let top = Infinity;
       let bottom = -Infinity;
+      let right = -Infinity;
       system.querySelectorAll<SVGGElement>('g.staff').forEach((st) => {
         const b = st.getBBox();
         if (b.height === 0) return;
         if (b.y < top) top = b.y;
         if (b.y + b.height > bottom) bottom = b.y + b.height;
+        if (b.x + b.width > right) right = b.x + b.width;
       });
       if (top === Infinity) {
         top = full.y;
         bottom = full.y + full.height;
+        right = full.x + full.width;
       }
+      // Words that run past the end of the line (a long instruction over a short
+      // line) are shrunk to fit, so they do not make every line of music smaller.
+      system.querySelectorAll<SVGGElement>('g.dir, g.tempo, g.harm, g.reh').forEach((words) => {
+        const b = words.getBBox();
+        if (b.width === 0 || b.x + b.width <= right + 40) return;
+        const k = Math.max(0.45, (right - b.x) / b.width);
+        const ox = b.x;
+        const oy = b.y + b.height;
+        words.setAttribute('transform', `translate(${ox} ${oy}) scale(${k.toFixed(3)}) translate(${-ox} ${-oy})`);
+      });
+      full = system.getBBox();
+      // The line is as wide as its staves; anything still sticking out is cut off at the edge.
+      full = new DOMRect(full.x, full.y, Math.min(full.x + full.width, right + 40) - full.x, full.height);
       const y0 = Math.max(full.y, top - 560);
       const y1 = Math.min(full.y + full.height, bottom + 380);
       raw.push({ el: system, box: new DOMRect(full.x, y0, full.width, y1 - y0), first, last });
