@@ -234,7 +234,9 @@ export function normalizeMei(mei: string): string {
     .replace(/<labelAbbr\b[^>]*>[\s\S]*?<\/labelAbbr>/g, '')
     .replace(/<labelAbbr\b[^>]*\/>/g, '')
     .replace(/<label\b[^>]*>[\s\S]*?<\/label>/g, '')
-    .replace(/<label\b[^>]*\/>/g, '');
+    .replace(/<label\b[^>]*\/>/g, '')
+    // Editors' warning signs about the source edition: useful to scholars, noise at the piano.
+    .replace(/<dir\b[^>]*\btype="problem"[^>]*>[\s\S]*?<\/dir>/g, '');
   out = out.replace(/<measure\b[\s\S]*?<\/measure>/g, (measure) => {
     const seen = new Set<string>();
     return measure.replace(/<tempo\b[\s\S]*?<\/tempo>/g, (t) => {

@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { App } from './app';
 import { startCloud } from './cloud';
 import { injectDemo } from './demo';
-import { getScore, installBuiltins, upgradeModels } from './library';
+import { installBuiltins, openScore, upgradeModels } from './library';
 import { input } from './midi';
 import { analyseOutdated } from './pipeline';
 import { recorder, recoverSessions } from './recorder';
@@ -17,7 +17,7 @@ void input.autoConnect();
   recorder,
   /** Play a whole simulated session of a library piece at once. */
   async injectDemo(scoreId: string, profile = 'typical', options = {}) {
-    const score = await getScore(scoreId);
+    const score = await openScore(scoreId);
     return score ? injectDemo(score.model, profile, options) : 0;
   },
 };

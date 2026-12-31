@@ -16,6 +16,22 @@ It is a web app for Chrome on Android (and Chrome on a computer). Safari on iPho
 
 Add your own scores from the Library as MusicXML (`.musicxml`, `.xml`, `.mxl`) or MEI files.
 
+## Built-in pieces
+
+| Piece | Notes |
+|---|---|
+| Bach, Prelude in C major, BWV 846 | |
+| Beethoven, Sonata No. 14 “Moonlight”, Op. 27 No. 2 | A folder with all three movements |
+| Chopin, Grande valse brillante, Op. 18 | First edition (Breitkopf & Härtel) |
+| Chopin, Nocturne in E-flat major, Op. 9 No. 2 | First edition (Kistner) |
+| Chopin, Prelude in E minor, Op. 28 No. 4 | First edition (Breitkopf & Härtel) |
+| Clementi, Sonatina in C, Op. 36 No. 1 | First movement |
+| Hanon, The Virtuoso Pianist, Part I | A folder with exercises 1 to 20, with the original fingering. Pick any of the twelve major keys at the top of the folder |
+| Joplin, The Entertainer | |
+| Schumann, The Wild Horseman, Op. 68 No. 8 | |
+
+The Hanon exercises are generated from their scale-step patterns, so another key is an exact transposition. Each key is its own entry for recordings and progress.
+
 The **Demo** button plays a simulated pianist through the open piece (cleanly, with mistakes and restarts, or one hand alone) so you can see the following without a keyboard.
 
 The **⋯** menu and Settings have: note size, smooth scrolling instead of line replacement, the position tint, the marks, and an e-ink mode (black and white, no animation).
@@ -48,7 +64,7 @@ The follower (`src/core/follower.ts`) keeps many hypotheses about where you are.
 | `src/app` | The interface, keyboard input, recording, local storage, cloud sync |
 | `scripts` | The measurement harness and checks |
 | `supabase` | Cloud tables and the advice function |
-| `public/scores` | The built-in pieces |
+| `library` | Sources of the built-in pieces and their catalogue. `npm run library` prepares them into `public/library` (done automatically by `dev` and `build`) |
 
 Scores are read and drawn with [Verovio](https://www.verovio.org).
 
@@ -100,6 +116,8 @@ Every row belongs to the signed-in user; nobody else can read or change it. The 
 ## Not built yet
 
 - Reading PDF scores (recognition plus repair as a server job).
+- Hanon Parts II and III (exercises 21 to 60), and minor keys.
+- Changing the key of pieces other than the Hanon exercises.
 - Following and page turns from one of your own takes when there is no machine-readable score.
 - Fingering hints and other annotations on the score.
 - Using a phone as the keyboard connection for a separate display.
@@ -107,4 +125,4 @@ Every row belongs to the signed-in user; nobody else can read or change it. The 
 
 ## Credits
 
-Built-in scores are public-domain works in MusicXML encodings from the OpenSheetMusicDisplay test collection; see `NOTICE.md`.
+The built-in scores are public-domain works. Their encodings come from several open collections, each credited in `NOTICE.md`.

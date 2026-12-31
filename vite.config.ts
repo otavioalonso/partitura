@@ -9,9 +9,11 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'scores/*'],
+      includeAssets: ['icon.svg'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,musicxml,mxl,json}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,json}'],
+        // Library pieces are downloaded once and kept in the app's own storage.
+        globIgnores: ['library/**'],
         maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
       },
       manifest: {

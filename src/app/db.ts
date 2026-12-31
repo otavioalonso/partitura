@@ -27,6 +27,8 @@ export interface ScoreRecord {
   model: ScoreModel;
   /** Version of the extraction that built the model. */
   modelVersion?: number;
+  /** For built-in pieces: which prepared version this is. */
+  sourceHash?: string;
   addedAt: number;
   updatedAt: number;
 }

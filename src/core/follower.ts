@@ -211,6 +211,8 @@ export class Follower {
   private nodeLost: PathNode | null = null;
 
   private stepCount = 0;
+  /** Cost of the best explanation of everything heard so far. */
+  private total = 0;
   private lastT = -1;
   private fresh = true;
   private hint: PositionHint | null = null;
@@ -345,6 +347,11 @@ export class Follower {
   get handPresence(): [number, number] {
     if (this.bestIsLost || this.best < 0) return [1, 1];
     return [this.pres0[this.best], this.pres1[this.best]];
+  }
+
+  /** How costly the best explanation of the playing so far is; lower fits better. */
+  get totalCost(): number {
+    return this.total;
   }
 
   get current(): FollowerState {
@@ -736,6 +743,7 @@ export class Follower {
     }
     for (const i of this.active) this.cost[i] = INF;
     const nextActive: number[] = [];
+    if (Number.isFinite(bestCost)) this.total += bestCost;
     const limitCost = bestCost + p.beam;
     for (const j of this.touched) {
       const c = this.cost2[j];

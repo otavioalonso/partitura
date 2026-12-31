@@ -3,6 +3,7 @@ import { buildAdviceBrief } from '../src/core/advice';
 import { analyze } from '../src/core/analysis';
 import { LineTracker, leapfrogSlots } from '../src/core/display';
 import { Follower, NoteKind } from '../src/core/follower';
+import { HANON_COUNT, HANON_KEYS, hanonId, hanonMusicXml, hanonPitches, parseHanonId } from '../src/core/hanon';
 import { pieceHistory } from '../src/core/history';
 import { identify, splitStretches } from '../src/core/identify';
 import { betaQuantile, shrunkRate } from '../src/core/mathx';
@@ -10,7 +11,7 @@ import { eventsToRecording, notesToEvents, readMidi, writeMidi } from '../src/co
 import { SIM_PROFILES, simulate } from '../src/core/simulate';
 import type { ScoreModel } from '../src/core/types';
 import { add, emptyCounts, evaluate, SCORES } from '../scripts/harness';
-import { loadScoreFile } from '../scripts/toolkit';
+import { loadScoreData, loadScoreFile } from '../scripts/toolkit';
 
 let scores: ScoreModel[];
 let bach: ScoreModel;
@@ -301,5 +302,85 @@ describe('history', () => {
     expect(brief).toContain('TROUBLE SPOTS');
     expect(brief).toMatch(/Measure \d+: \d+ of \d+ notes/);
     expect(brief).toMatch(/RH \(beat:notes\)/);
+  });
+});
+
+describe('hanon', () => {
+  const key = (id: string) => HANON_KEYS.find((k) => k.id === id)!;
+
+  it('has the notes of exercise 1, both hands an octave apart', () => {
+    const p = hanonPitches(1, key('C'));
+    expect(p.rh.slice(0, 16)).toEqual([48, 52, 53, 55, 57, 55, 53, 52, 50, 53, 55, 57, 59, 57, 55, 53]);
+    expect(p.lh.slice(0, 8)).toEqual([36, 40, 41, 43, 45, 43, 41, 40]);
+    expect(p.rh.length).toBe(29 * 8);
+    expect(p.rhEnd).toEqual([48]);
+    // The descent starts from the G two octaves up.
+    expect(p.rh.slice(14 * 8, 14 * 8 + 8)).toEqual([79, 76, 74, 72, 71, 72, 74, 76]);
+  });
+
+  it('moves every exercise to every key by an exact interval', () => {
+    const offsets: Record<string, number> = { C: 0, G: -5, D: 2, A: -3, E: 4, B: -1, Fs: 6, Db: 1, Ab: -4, Eb: 3, Bb: -2, F: 5 };
+    for (let n = 1; n <= HANON_COUNT; n++) {
+      const c = hanonPitches(n, key('C'));
+      for (const k of HANON_KEYS) {
+        const t = hanonPitches(n, k);
+        expect(t.rh.every((p, i) => p - c.rh[i] === offsets[k.id])).toBe(true);
+        expect(t.lh.every((p, i) => p - c.lh[i] === offsets[k.id])).toBe(true);
+      }
+    }
+  });
+
+  it('round-trips its ids', () => {
+    expect(hanonId(7, 'C')).toBe('hanon-07');
+    expect(hanonId(7, 'Eb')).toBe('hanon-07@Eb');
+    expect(parseHanonId('hanon-07@Eb')).toEqual({ n: 7, key: key('Eb') });
+    expect(parseHanonId('hanon-07')?.key.id).toBe('C');
+    expect(parseHanonId('hanon-99')).toBeNull();
+    expect(parseHanonId('builtin-bach-bwv846')).toBeNull();
+  });
+
+  it('engraves as a two-staff score with the same notes, in a sharp and a flat key', async () => {
+    for (const k of ['Fs', 'Db']) {
+      const { model } = await loadScoreData(hanonMusicXml(3, key(k)), 'hanon');
+      const want = hanonPitches(3, key(k));
+      expect(model.staves).toBe(2);
+      expect(model.measures.length).toBe(want.rh.length / 8 + 1);
+      expect(model.tempoQpm).toBe(60);
+      expect(model.jumps).toEqual([{ fromMeasure: want.rh.length / 8 - 1, toMeasure: 0 }]);
+      const upper = model.notes.filter((n) => n.staff === 1).map((n) => n.pitch);
+      const lower = model.notes.filter((n) => n.staff === 2).map((n) => n.pitch);
+      expect(upper).toEqual([...want.rh, ...want.rhEnd]);
+      expect(lower).toEqual([...want.lh, ...want.lhEnd]);
+    }
+  });
+});
+
+describe('library sources', () => {
+  it('reads the Beethoven and Chopin pieces and follows them', async () => {
+    const expected: Record<string, number> = {
+      'beethoven-sonata14-1.krn': 69,
+      'beethoven-sonata14-2.krn': 64,
+      'chopin-op28-no4-prelude.krn': 26,
+      'chopin-op9-no2-nocturne.krn': 37,
+    };
+    for (const [file, measures] of Object.entries(expected)) {
+      const s = await loadScoreFile(`library/sources/${file}`);
+      expect(s.measures.length).toBe(measures);
+      expect(s.staves).toBe(2);
+      const c = evaluate(s, { seed: 5 });
+      expect(c.measureOk / c.notes).toBeGreaterThan(0.99);
+      const t = evaluate(s, { ...SIM_PROFILES.typical, seed: 5 });
+      expect(t.measureOk / t.notes).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('tells similar exercises apart', async () => {
+    const candidates = [];
+    for (let n = 1; n <= 8; n++) candidates.push({ id: hanonId(n, 'C'), score: (await loadScoreData(hanonMusicXml(n, HANON_KEYS[0]), 'hanon')).model });
+    candidates.push({ id: 'd', score: (await loadScoreData(hanonMusicXml(2, HANON_KEYS[2]), 'hanon')).model });
+    for (const c of candidates) {
+      const sim = simulate(c.score, { ...SIM_PROFILES.typical, seed: 7, startMeasure: 6, maxMeasures: 30 });
+      expect(identify(sim.notes, candidates).id).toBe(c.id);
+    }
   });
 });

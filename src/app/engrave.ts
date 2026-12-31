@@ -181,7 +181,7 @@ export async function engrave(key: string, mei: string, model: ScoreModel, width
         top = full.y;
         bottom = full.y + full.height;
       }
-      const y0 = Math.max(full.y, top - 430);
+      const y0 = Math.max(full.y, top - 560);
       const y1 = Math.min(full.y + full.height, bottom + 380);
       raw.push({ el: system, box: new DOMRect(full.x, y0, full.width, y1 - y0), first, last });
     });

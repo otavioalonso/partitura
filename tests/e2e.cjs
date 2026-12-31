@@ -41,8 +41,17 @@ function check(ok, what) {
     page.on('console', (m) => m.type() === 'error' && !m.text().includes('[Warning]') && errors.push(m.text()));
 
     await page.goto(URL);
-    await page.waitForFunction(() => document.querySelectorAll('.row').length >= 4, null, { timeout: 60000 });
-    check(true, 'library lists the built-in pieces');
+    await page.waitForFunction(() => document.querySelectorAll('.row').length >= 7 && document.querySelectorAll('.folder').length === 2, null, { timeout: 60000 });
+    check(true, 'library lists the built-in pieces and two folders');
+    // Wait until every prepared piece has been downloaded and stored.
+    await page.waitForFunction(async () => {
+      const req = indexedDB.open('partitura');
+      const db = await new Promise((r) => (req.onsuccess = () => r(req.result)));
+      const count = await new Promise((r) => (db.transaction('scores').objectStore('scores').count().onsuccess = (e) => r(e.target.result)));
+      db.close();
+      return count >= 30;
+    }, null, { timeout: 60000 });
+    check(true, 'all 30 built-in pieces are installed');
     await page.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Test Piano'), null, { timeout: 5000 });
     check(true, 'keyboard connects on its own once permission is given');
 
@@ -102,6 +111,29 @@ function check(ok, what) {
     await page.reload();
     await page.waitForFunction(() => document.querySelectorAll('.row').length >= 2, null, { timeout: 30000 });
     check(true, 'recordings are still there after reloading');
+
+    // Hanon in another key: open the folder, pick D major, play exercise 1.
+    await page.goto(URL + '#/');
+    await page.waitForSelector('.folder');
+    await page.click('text=Hanon: The Virtuoso Pianist');
+    await page.selectOption('.folder select', 'D');
+    await page.click('.folder >> text=Exercise 1');
+    await page.waitForSelector('.sheet-line', { timeout: 30000 });
+    check((await page.textContent('.bar-title')).includes('Exercise 1 in D major'), 'a Hanon exercise opens in the chosen key');
+    await page.evaluate(() => window.__partitura.injectDemo('hanon-01@D', 'clean', { seed: 3 }));
+    const hanonLine = await page.evaluate(() => Number(document.querySelector('.sheet').dataset.line));
+    check(hanonLine >= 3, `the transposed exercise is followed (line ${hanonLine})`);
+    const hsid = await page.evaluate(() => window.__partitura.recorder.end());
+    await page.goto(URL + '#/session/' + hsid);
+    await page.waitForSelector('.card', { timeout: 20000 });
+    check((await page.textContent('.card-title')).includes('Exercise 1 in D major'), 'the session is recognised as the exercise in that key');
+
+    // The Moonlight opens from its folder.
+    await page.goto(URL + '#/');
+    await page.click('text=Beethoven: Sonata No. 14');
+    await page.click('.folder >> text=I. Adagio sostenuto');
+    await page.waitForSelector('.sheet-line', { timeout: 30000 });
+    check((await page.locator('.slot').count()) >= 1, 'the Moonlight sonata opens from its folder');
 
     // Tablet and e-reader sizes fit more lines; e-ink mode switches animation off.
     await page.setViewportSize({ width: 702, height: 936 });

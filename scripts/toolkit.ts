@@ -1,5 +1,6 @@
 // Loads the engraving toolkit in Node for scripts and tests.
-import createVerovioModule from 'verovio/wasm';
+// The build with Humdrum support, so scripts can also read **kern sources.
+import createVerovioModule from 'verovio/wasm-hum';
 import { VerovioToolkit } from 'verovio/esm';
 import fs from 'node:fs';
 import { buildScoreModel, normalizeMei } from '../src/core/extract';
@@ -14,17 +15,22 @@ export async function newToolkit(): Promise<VerovioToolkit> {
   return tk;
 }
 
-export async function loadScoreFile(path: string): Promise<ScoreModel> {
+/** Reads a score from text or bytes: the tidied document the app stores, and its model. */
+export async function loadScoreData(data: string | Buffer, name = ''): Promise<{ mei: string; model: ScoreModel }> {
   const tk = await newToolkit();
-  const buf = fs.readFileSync(path);
-  const zipped = buf[0] === 0x50 && buf[1] === 0x4b;
+  const zipped = typeof data !== 'string' && data[0] === 0x50 && data[1] === 0x4b;
   const ok = zipped
-    ? tk.loadZipDataBuffer(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer)
-    : tk.loadData(buf.toString('utf8'));
-  if (!ok) throw new Error(`Could not load ${path}`);
+    ? tk.loadZipDataBuffer((data as Buffer).buffer.slice((data as Buffer).byteOffset, (data as Buffer).byteOffset + (data as Buffer).byteLength) as ArrayBuffer)
+    : tk.loadData(typeof data === 'string' ? data : data.toString('utf8'));
+  if (!ok) throw new Error(`Could not load ${name || 'score'}`);
   // Same clean-up the app applies when a score is added.
-  if (!tk.loadData(normalizeMei(tk.getMEI()))) throw new Error(`Could not reload ${path}`);
-  const model = buildScoreModel(tk as never, path.split('/').pop() ?? '');
+  const mei = normalizeMei(tk.getMEI());
+  if (!tk.loadData(mei)) throw new Error(`Could not reload ${name || 'score'}`);
+  const model = buildScoreModel(tk as never, name.split('/').pop() ?? '');
   tk.destroy?.();
-  return model;
+  return { mei, model };
+}
+
+export async function loadScoreFile(path: string): Promise<ScoreModel> {
+  return (await loadScoreData(fs.readFileSync(path), path)).model;
 }

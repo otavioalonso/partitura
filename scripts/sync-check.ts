@@ -53,7 +53,7 @@ for (const t of ['summaries', 'segments', 'sessions', 'scores', 'corrections', '
 
 // --- Device A: a score, a recorded session with its analysis, a manual decision, advice.
 newDevice();
-const model = await loadScoreFile('public/scores/clementi-sonatina-op36-no1-i.musicxml');
+const model = await loadScoreFile('library/sources/clementi-sonatina-op36-no1-i.musicxml');
 const score: ScoreRecord = { id: 'builtin-clementi-op36-1', title: 'Sonatina', composer: 'Clementi', origin: 'builtin', format: 'mei', data: '<mei/>', model, addedAt: Date.now(), updatedAt: Date.now() };
 const sim = simulate(model, { ...SIM_PROFILES.typical, seed: 5 });
 const midi = writeMidi(notesToEvents(sim.notes));

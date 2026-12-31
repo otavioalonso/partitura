@@ -203,3 +203,13 @@ select.pick { padding: 7px 8px; border: 1px solid var(--line); border-radius: 8p
 textarea.brief { width: 100%; min-height: 150px; font: 0.8rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 
 input.text { flex: 1; min-width: 0; max-width: 62%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+
+/* Folders in the library */
+.folder { border-bottom: 1px solid var(--line); }
+.folder summary { list-style: none; cursor: pointer; padding: 12px 4px 12px 26px; display: flex; flex-direction: column; gap: 2px; position: relative; }
+.folder summary::-webkit-details-marker { display: none; }
+.folder summary::before { content: '›'; position: absolute; left: 6px; top: 11px; font-size: 1.2rem; color: var(--muted); transition: transform 0.15s; }
+.folder details[open] > summary::before { transform: rotate(90deg); }
+.list.nested { border-top: 1px solid var(--line); margin-left: 26px; }
+.list.nested .row:last-child { border-bottom: 0; }
+.folder-field { margin-left: 26px; border-bottom: 0; padding: 4px 0 10px; justify-content: flex-start; }

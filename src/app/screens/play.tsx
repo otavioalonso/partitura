@@ -3,7 +3,7 @@ import { leapfrogSlots } from '../../core/display';
 import type { ScoreRecord } from '../db';
 import { playDemo, type DemoHandle } from '../demo';
 import { engrave, type Engraving } from '../engrave';
-import { getScore } from '../library';
+import { openScore } from '../library';
 import { Practice, type PracticeState } from '../practice';
 import { recorder } from '../recorder';
 import { go } from '../router';
@@ -27,11 +27,13 @@ export function Play({ scoreId, startMeasure }: { scoreId: string; startMeasure:
 
   useEffect(() => {
     let live = true;
-    void getScore(scoreId).then((r) => {
-      if (!live) return;
-      if (r) setRecord(r);
-      else setError('This score is no longer in the library.');
-    });
+    openScore(scoreId)
+      .then((r) => {
+        if (!live) return;
+        if (r) setRecord(r);
+        else setError('This score is not in the library.');
+      })
+      .catch((err) => live && setError(err instanceof Error ? err.message : String(err)));
     recorder.setOpenSheet(scoreId);
     return () => {
       live = false;
@@ -97,6 +99,11 @@ export function Play({ scoreId, startMeasure }: { scoreId: string; startMeasure:
       window.clearTimeout(timer);
     };
   }, [record, size.w, cfg.scale]);
+
+  // A link to another measure of the piece that is already open.
+  useEffect(() => {
+    if (startMeasure >= 0) practiceRef.current?.goToMeasure(startMeasure);
+  }, [startMeasure]);
 
   useEffect(() => () => demo?.stop(), [demo]);
 

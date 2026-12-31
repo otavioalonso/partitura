@@ -114,10 +114,10 @@ export function line(label: string, c: Counts): string {
 export const HEADER = 'case                       notes  measure  ±1meas   lost  relock med/p90  align  wrongP wrongR  ms/note';
 
 export const SCORES = [
-  'public/scores/bach-prelude-c-bwv846.musicxml',
-  'public/scores/clementi-sonatina-op36-no1-i.musicxml',
-  'public/scores/joplin-the-entertainer.musicxml',
-  'public/scores/schumann-wild-horseman-op68-no8.mxl',
+  'library/sources/bach-prelude-c-bwv846.musicxml',
+  'library/sources/clementi-sonatina-op36-no1-i.musicxml',
+  'library/sources/joplin-the-entertainer.musicxml',
+  'library/sources/schumann-wild-horseman-op68-no8.mxl',
 ];
 
 export function runAll(scores: ScoreModel[], runs: number, params: Partial<FollowerParams> = {}, print = true): Counts {
