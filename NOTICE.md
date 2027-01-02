@@ -27,8 +27,15 @@ License: https://creativecommons.org/licenses/by/4.0
 | `chopin-op9-no2-nocturne.krn` | Nocturne in E-flat major, Op. 9 No. 2 (Kistner, Leipzig) | `009-1-KI-002.krn` |
 | `chopin-op18-grande-valse-brillante.krn` | Grande valse brillante, Op. 18 (Breitkopf & Härtel, Leipzig) | `018-1-BH.krn` |
 | `chopin-op28-no4-prelude.krn` | Prelude in E minor, Op. 28 No. 4 (Breitkopf & Härtel, Leipzig) | `028-1-BH-004.krn` |
+| `chopin-op28-no7-prelude.krn` | Prelude in A major, Op. 28 No. 7 (Breitkopf & Härtel, Leipzig) | `028-1-BH-007.krn` |
 
 The files are unchanged. When the app prepares them it removes the editors' warning marks about the source edition from the display.
+
+### ASAP dataset
+
+`brahms-op118-no2-intermezzo.musicxml` is the score of Brahms's Intermezzo in A major, Op. 118 No. 2, from the
+[ASAP dataset](https://github.com/fosfrancesco/asap-dataset) (Foscarin, McLeod, Rigaux, Jacquemard and Sakai, 2020), shared under the
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-nc-sa/4.0/). The file is unchanged and keeps that licence, which does not allow commercial use.
 
 ### Beethoven piano sonatas
 

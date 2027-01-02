@@ -28,9 +28,11 @@ Add your own scores from the Library as MusicXML (`.musicxml`, `.xml`, `.mxl`) o
 |---|---|
 | Bach, Prelude in C major, BWV 846 | |
 | Beethoven, Sonata No. 14 “Moonlight”, Op. 27 No. 2 | A folder with all three movements |
+| Brahms, Intermezzo in A major, Op. 118 No. 2 | |
 | Chopin, Grande valse brillante, Op. 18 | First edition (Breitkopf & Härtel) |
 | Chopin, Nocturne in E-flat major, Op. 9 No. 2 | First edition (Kistner) |
 | Chopin, Prelude in E minor, Op. 28 No. 4 | First edition (Breitkopf & Härtel) |
+| Chopin, Prelude in A major, Op. 28 No. 7 | First edition (Breitkopf & Härtel) |
 | Hanon, The Virtuoso Pianist, Part I | A folder with exercises 1 to 20, with the original fingering. Pick any of the twelve major keys at the top of the folder |
 
 The Hanon exercises are generated from their scale-step patterns, so another key is an exact transposition. Each key is its own entry for recordings and progress.

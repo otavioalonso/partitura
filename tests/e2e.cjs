@@ -51,9 +51,9 @@ function check(ok, what) {
       const db = await new Promise((r) => (req.onsuccess = () => r(req.result)));
       const count = await new Promise((r) => (db.transaction('scores').objectStore('scores').count().onsuccess = (e) => r(e.target.result)));
       db.close();
-      return count >= 27;
+      return count >= 29;
     }, null, { timeout: 60000 });
-    check(true, 'all 27 built-in pieces are installed');
+    check(true, 'all 29 built-in pieces are installed');
     await page.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Test Piano'), null, { timeout: 5000 });
     check(true, 'keyboard connects on its own once permission is given');
 

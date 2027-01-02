@@ -3,7 +3,9 @@
   {"id": "builtin-beethoven-op27-2-i", "title": "Sonata No. 14 “Moonlight”: I. Adagio sostenuto", "composer": "Ludwig van Beethoven", "folder": "Beethoven: Sonata No. 14 “Moonlight”, Op. 27 No. 2", "source": "beethoven-sonata14-1.krn"},
   {"id": "builtin-beethoven-op27-2-ii", "title": "Sonata No. 14 “Moonlight”: II. Allegretto", "composer": "Ludwig van Beethoven", "folder": "Beethoven: Sonata No. 14 “Moonlight”, Op. 27 No. 2", "source": "beethoven-sonata14-2.krn"},
   {"id": "builtin-beethoven-op27-2-iii", "title": "Sonata No. 14 “Moonlight”: III. Presto agitato", "composer": "Ludwig van Beethoven", "folder": "Beethoven: Sonata No. 14 “Moonlight”, Op. 27 No. 2", "source": "beethoven-sonata14-3.krn"},
+  {"id": "builtin-brahms-op118-2", "title": "Intermezzo in A major, Op. 118 No. 2", "composer": "Johannes Brahms", "source": "brahms-op118-no2-intermezzo.musicxml"},
   {"id": "builtin-chopin-op18", "title": "Grande valse brillante, Op. 18", "composer": "Frédéric Chopin", "source": "chopin-op18-grande-valse-brillante.krn"},
-  {"id": "builtin-chopin-op9-2", "title": "Nocturne in E-flat major, Op. 9 No. 2", "composer": "Frédéric Chopin", "source": "chopin-op9-no2-nocturne.krn"},
-  {"id": "builtin-chopin-op28-4", "title": "Prelude in E minor, Op. 28 No. 4", "composer": "Frédéric Chopin", "source": "chopin-op28-no4-prelude.krn"}
+  {"id": "builtin-chopin-op28-4", "title": "Prelude in E minor, Op. 28 No. 4", "composer": "Frédéric Chopin", "source": "chopin-op28-no4-prelude.krn"},
+  {"id": "builtin-chopin-op28-7", "title": "Prelude in A major, Op. 28 No. 7", "composer": "Frédéric Chopin", "source": "chopin-op28-no7-prelude.krn"},
+  {"id": "builtin-chopin-op9-2", "title": "Nocturne in E-flat major, Op. 9 No. 2", "composer": "Frédéric Chopin", "source": "chopin-op9-no2-nocturne.krn"}
 ]
